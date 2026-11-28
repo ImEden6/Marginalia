@@ -12,6 +12,9 @@
     "entrypoints": {
         "main": [
             "com.mervyn.marginalia.MarginaliaFabric"
+        ],
+        "client": [
+            "com.mervyn.marginalia.MarginaliaFabricClient"
         ]
     },
     "depends": {

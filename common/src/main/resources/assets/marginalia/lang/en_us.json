@@ -1,0 +1,9 @@
+{
+  "item.marginalia.journal": "Journal",
+  "marginalia.index": "Back to the index",
+  "marginalia.claim": "Break the seal",
+  "marginalia.hand_in": "Hand in (%s / %s)",
+  "marginalia.no_book": "This journal is blank",
+  "marginalia.unknown_book": "There is no book called %s here",
+  "marginalia.problems": "Quest books: %s problem(s) while loading. First one: %s"
+}

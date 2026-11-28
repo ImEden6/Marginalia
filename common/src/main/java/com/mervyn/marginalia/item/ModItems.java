@@ -1,0 +1,18 @@
+package com.mervyn.marginalia.item;
+
+import com.mervyn.marginalia.platform.Services;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.resources.Identifier;
+
+import java.util.function.Supplier;
+
+public class ModItems {
+
+    public static final Supplier<DataComponentType<Identifier>> BOOK_ID = Services.REGISTRY.component("book_id",
+            builder -> builder.persistent(Identifier.CODEC).networkSynchronized(Identifier.STREAM_CODEC));
+
+    public static final Supplier<JournalItem> JOURNAL = Services.REGISTRY.item("journal", properties -> new JournalItem(properties.stacksTo(1)));
+
+    public static void init() {
+    }
+}
