@@ -44,3 +44,29 @@ sourceSets.configureEach {
         }
     }
 }
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.13.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+def coreSources = fileTree('src/main/java/com/mervyn/marginalia/core')
+
+tasks.register('checkCore') {
+    inputs.files(coreSources)
+    doLast {
+        def bad = inputs.files.findAll { it.text.contains('net.minecraft') }
+        if (bad) {
+            throw new GradleException("core must not use Minecraft classes: ${bad*.name.join(', ')}")
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn('checkCore')
+}
