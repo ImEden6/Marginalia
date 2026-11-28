@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "title": "Underground",
+  "icon": "minecraft:iron_pickaxe",
+  "quests": {
+    "iron_toll": {
+      "title": "The toll",
+      "objectives": {
+        "iron": { "type": "marginalia:item", "item": "minecraft:iron_ingot", "count": 4, "consume": true }
+      },
+      "rewards": {
+        "bucket": { "type": "marginalia:item", "item": "minecraft:lava_bucket" }
+      }
+    }
+  },
+  "spreads": [
+    {
+      "id": "the_way_down",
+      "left": [
+        { "type": "heading", "text": "The way down" },
+        { "type": "text", "text": "Stairs, not a shaft. Count your steps and leave a torch on the left, so on the way out they are all on the right." }
+      ],
+      "right": [
+        { "type": "quest", "quest": "iron_toll" },
+        { "type": "text", "text": "This one keeps what you give it." }
+      ]
+    }
+  ]
+}

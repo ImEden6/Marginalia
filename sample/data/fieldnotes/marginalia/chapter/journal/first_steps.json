@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "title": "First steps",
+  "icon": "minecraft:oak_sapling",
+  "quests": {
+    "gather_logs": {
+      "title": "Something to build with",
+      "objectives": {
+        "logs": { "type": "marginalia:item", "item": "#minecraft:logs", "count": 8, "label": "Logs, any kind" }
+      },
+      "rewards": {
+        "axe": { "type": "marginalia:item", "item": "minecraft:stone_axe" },
+        "bread": { "type": "marginalia:item", "item": "minecraft:bread", "count": 3 }
+      }
+    },
+    "first_night": {
+      "title": "Before it gets dark",
+      "objectives": {
+        "torches": { "type": "marginalia:item", "item": "minecraft:torch", "count": 16 },
+        "bed": { "type": "marginalia:item", "item": "#minecraft:beds", "label": "A bed" }
+      },
+      "rewards": {
+        "apples": { "type": "marginalia:item", "item": "minecraft:apple", "count": 5 }
+      }
+    }
+  },
+  "spreads": [
+    {
+      "id": "the_forest",
+      "left": [
+        { "type": "heading", "text": "The forest" },
+        { "type": "text", "text": "Start with **wood**. Any tree will do, and you will want more of it than you think." },
+        { "type": "image", "texture": "fieldnotes:textures/journal/oak_sketch.png", "width": 96, "height": 64, "caption": "Oak, roughly" }
+      ],
+      "right": [
+        { "type": "quest", "quest": "gather_logs" },
+        { "type": "text", "text": "Done? Turn to [the first night](#the_night), or go back to [the index](index)." }
+      ]
+    },
+    {
+      "id": "the_night",
+      "left": [
+        { "type": "heading", "text": "The first night" },
+        { "type": "text", "text": "It comes sooner than you expect. *Dig in, light up, sleep.*" },
+        { "type": "text", "text": "With no sheep nearby, a hole in a hillside works. Once you have stone, start on [the way down](fieldnotes:journal/underground)." }
+      ],
+      "right": [
+        { "type": "quest", "quest": "first_night" }
+      ]
+    }
+  ]
+}
