@@ -1,0 +1,15 @@
+{
+    "schemaVersion": 1,
+    "id": "marginalia-gametest",
+    "version": "1",
+    "name": "Marginalia game tests",
+    "environment": "*",
+    "entrypoints": {
+        "fabric-client-gametest": [
+            "com.mervyn.marginalia.gametest.BookScreenTest"
+        ]
+    },
+    "depends": {
+        "marginalia": "*"
+    }
+}

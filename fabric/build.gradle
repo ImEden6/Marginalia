@@ -29,6 +29,18 @@ loom {
     }
 }
 
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "${mod_id}-gametest"
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = false
+    }
+}
+
+sourceSets.gametest.resources.srcDir rootProject.file('sample')
+
 def loaderAttribute = Attribute.of('io.github.mcgradleconventions.loader', String)
 ['apiElements', 'runtimeElements', 'sourcesElements', 'includeInternal', 'modCompileClasspath'].each { variant ->
     configurations.named("$variant") {
