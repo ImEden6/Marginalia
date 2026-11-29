@@ -106,26 +106,30 @@ public class BookScreenTest implements FabricClientGameTest {
         }
     }
 
-    private void hover(int pageX, int pageY) {
+    static void hover(ClientGameTestContext context, int pageX, int pageY) {
         double[] at = context.computeOnClient(minecraft -> {
             Screen screen = minecraft.screen;
             double scale = minecraft.getWindow().getGuiScale();
             return new double[]{(screen.width / 2 - 144 + pageX + 0.5) * scale, ((screen.height - 184) / 2 + pageY + 0.5) * scale};
         });
-        input.setCursorPos(at[0], at[1]);
+        context.getInput().setCursorPos(at[0], at[1]);
+    }
+
+    private void hover(int pageX, int pageY) {
+        hover(context, pageX, pageY);
     }
 
     private void shot(String name) {
         context.takeScreenshot(name);
     }
 
-    private static void check(String what, boolean passed) {
+    static void check(String what, boolean passed) {
         if (!passed) {
             throw new AssertionError("Failed: " + what);
         }
     }
 
-    private static void writeEdit(Path pack) {
+    static void writeEdit(Path pack) {
         try {
             Path chapter = pack.resolve("data/fieldnotes/marginalia/chapter/journal/first_steps.json");
             Files.createDirectories(chapter.getParent());

@@ -6,7 +6,8 @@
     "environment": "*",
     "entrypoints": {
         "fabric-client-gametest": [
-            "com.mervyn.marginalia.gametest.BookScreenTest"
+            "com.mervyn.marginalia.gametest.BookScreenTest",
+            "com.mervyn.marginalia.gametest.DedicatedServerTest"
         ]
     },
     "depends": {

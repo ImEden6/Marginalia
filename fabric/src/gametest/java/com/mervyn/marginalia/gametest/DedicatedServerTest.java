@@ -1,0 +1,61 @@
+package com.mervyn.marginalia.gametest;
+
+import com.mervyn.marginalia.client.BookScreen;
+import com.mervyn.marginalia.client.ClientLibrary;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.storage.LevelResource;
+
+import static com.mervyn.marginalia.gametest.BookScreenTest.check;
+import static com.mervyn.marginalia.gametest.BookScreenTest.hover;
+
+public class DedicatedServerTest implements FabricClientGameTest {
+
+    private static final String LOGS = "fieldnotes:journal/first_steps#gather_logs";
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        try (TestDedicatedServerContext server = context.worldBuilder().createServer();
+             TestServerConnection connection = server.connect()) {
+            check("this is a dedicated server", server.computeOnServer(running -> running.isDedicatedServer()));
+            check("progress starts empty", context.computeOnClient(minecraft -> !ClientLibrary.progress(LOGS).complete()));
+            server.runCommand("gamemode survival @a");
+            server.runCommand("give @a marginalia:journal[marginalia:book_id=\"fieldnotes:journal\"]");
+            context.waitTicks(10);
+            context.getInput().pressKey(options -> options.keyUse);
+            context.waitForScreen(BookScreen.class);
+            context.waitTicks(3);
+            context.getInput().pressKey(InputConstants.KEY_HOME);
+            context.waitTicks(15);
+            context.takeScreenshot("server_index");
+
+            hover(context, 284, 170);
+            context.waitTicks(3);
+            context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+            context.waitTicks(15);
+            context.takeScreenshot("server_corner_clicked");
+
+            server.runCommand("give @a minecraft:oak_log 8");
+            context.waitFor(minecraft -> ClientLibrary.progress(LOGS).complete());
+            hover(context, 144 + 28, 62);
+            context.waitTicks(3);
+            context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+            context.waitFor(minecraft -> !ClientLibrary.progress(LOGS).claimed().isEmpty());
+            check("the axe arrived", server.computeOnServer(running ->
+                    running.getPlayerList().getPlayers().getFirst().getInventory().contains(stack -> stack.is(Items.STONE_AXE))));
+
+            BookScreenTest.writeEdit(server.computeOnServer(running -> running.getWorldPath(LevelResource.DATAPACK_DIR).resolve("edited")));
+            server.runCommand("reload");
+            context.waitFor(minecraft -> ClientLibrary.library().chapters().get("fieldnotes:journal/first_steps").title().text().equals("Edited"));
+            context.waitTicks(5);
+            check("the book is still open", context.computeOnClient(minecraft -> minecraft.screen instanceof BookScreen));
+            check("progress survived the reload", context.computeOnClient(minecraft -> ClientLibrary.progress(LOGS).complete()));
+            context.takeScreenshot("server_after_reload");
+            context.setScreen(() -> null);
+        }
+    }
+}
