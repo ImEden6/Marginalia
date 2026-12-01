@@ -30,3 +30,10 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Bundled library
+
+The mod jars contain a copy of JWebP 0.2.0, code unchanged, which reads WebP
+pictures. It is under the Mozilla Public License 2.0, not the licences above.
+Licence text: https://mozilla.org/MPL/2.0/
+Source: https://github.com/Glavo/jwebp

@@ -46,6 +46,7 @@ sourceSets.configureEach {
 }
 
 dependencies {
+    implementation "org.glavo:webp:${webp_version}"
     testImplementation platform('org.junit:junit-bom:5.13.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

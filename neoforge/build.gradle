@@ -36,6 +36,10 @@ neoForge {
     }
 }
 
+dependencies {
+    jarJar(implementation("org.glavo:webp:${webp_version}"))
+}
+
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 def loaderAttribute = Attribute.of('io.github.mcgradleconventions.loader', String)
