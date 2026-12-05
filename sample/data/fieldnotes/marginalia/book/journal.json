@@ -1,5 +1,12 @@
 {
   "schema_version": 1,
   "title": "Field notes",
-  "chapters": ["fieldnotes:journal/first_steps", "fieldnotes:journal/underground"]
+  "give_on_first_join": true,
+  "keep_on_death": true,
+  "quick_open": true,
+  "chapters": [
+    "fieldnotes:journal/first_steps",
+    "fieldnotes:journal/underground",
+    "fieldnotes:journal/out_and_about"
+  ]
 }

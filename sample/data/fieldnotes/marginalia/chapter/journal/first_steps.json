@@ -30,11 +30,12 @@
       "left": [
         { "type": "heading", "text": "The forest" },
         { "type": "text", "text": "Start with **wood**. Any tree will do, and you will want more of it than you think." },
-        { "type": "image", "texture": "fieldnotes:textures/journal/oak_sketch.png", "width": 96, "height": 64, "caption": "Oak, roughly" }
+        { "type": "image", "texture": "fieldnotes:textures/journal/oak_sketch.png", "coloured": "fieldnotes:textures/journal/oak_colour.png", "width": 96, "height": 64, "caption": "Oak, roughly" }
       ],
       "right": [
         { "type": "quest", "quest": "gather_logs" },
-        { "type": "text", "text": "Done? Turn to [the first night](#the_night), or go back to [the index](index)." }
+        { "type": "text", "text": "Done? Turn to [the first night](#the_night), or go back to [the index](index)." },
+        { "type": "note", "id": "dark_oak", "colour": "yellow", "width": 64, "text": "Dark oak counts!", "at": [90, 134] }
       ]
     },
     {
@@ -45,7 +46,8 @@
         { "type": "text", "text": "With no sheep nearby, a hole in a hillside works. Once you have stone, start on [the way down](fieldnotes:journal/underground)." }
       ],
       "right": [
-        { "type": "quest", "quest": "first_night" }
+        { "type": "quest", "quest": "first_night" },
+        { "type": "note", "id": "hut", "colour": "blue", "picture": { "texture": "fieldnotes:textures/journal/hut_sketch.webp", "width": 108, "height": 46 }, "at": [12, 112] }
       ]
     }
   ]

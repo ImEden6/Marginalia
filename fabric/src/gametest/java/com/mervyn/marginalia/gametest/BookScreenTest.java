@@ -45,25 +45,29 @@ public class BookScreenTest implements FabricClientGameTest {
             }
             context.waitTicks(10);
             shot("quest_open");
-            hover(284, 170);
+            hover(284, 176);
             context.waitTicks(10);
             shot("corner_lifted");
 
             game.getServer().runCommand("give @a minecraft:oak_log 8");
             context.waitFor(minecraft -> ClientLibrary.progress(LOGS).complete());
-            context.waitTicks(3);
+            context.waitTicks(4);
+            shot("tick_drawing");
+            context.waitTicks(16);
             shot("quest_done");
-            hover(144 + 28, 62);
+            hover(144 + 24, 66);
             context.waitTicks(3);
             shot("envelope_hovered");
             input.pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
             context.waitFor(minecraft -> !ClientLibrary.progress(LOGS).claimed().isEmpty());
-            context.waitTicks(5);
+            context.waitTicks(3);
+            shot("seal_breaking");
+            context.waitTicks(12);
             check("the axe arrived", game.getServer().computeOnServer(server ->
                     server.getPlayerList().getPlayers().getFirst().getInventory().contains(stack -> stack.is(Items.STONE_AXE))));
             shot("claimed");
 
-            hover(194, 112);
+            hover(194, 109);
             context.waitTicks(3);
             input.pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
             context.waitTicks(15);
@@ -72,9 +76,9 @@ public class BookScreenTest implements FabricClientGameTest {
             context.waitTicks(15);
 
             input.scroll(-1);
-            input.scroll(-1);
+            input.scroll(1);
             context.waitTicks(15);
-            hover(144 + 60, 41);
+            hover(144 + 60, 39);
             context.waitTicks(3);
             shot("hand_in");
             game.getServer().runCommand("give @a minecraft:iron_ingot 3");

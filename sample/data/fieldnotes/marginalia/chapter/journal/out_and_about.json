@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "title": "Out and about",
+  "icon": "minecraft:leather_boots",
+  "quests": {
+    "stretch": {
+      "title": "Stretch your legs",
+      "objectives": {
+        "walk": { "type": "marginalia:stat", "stat": "minecraft:custom", "of": "minecraft:walk_one_cm", "count": 50000, "label": "Walk half a kilometre", "icon": "minecraft:leather_boots" },
+        "note": { "type": "marginalia:checkmark", "label": "Write down where home is" }
+      },
+      "rewards": {
+        "experience": { "type": "marginalia:experience", "points": 40 }
+      }
+    },
+    "high_ground": {
+      "title": "High ground",
+      "requires": ["stretch"],
+      "objectives": {
+        "climb": { "type": "marginalia:location", "location": { "biomes": "#minecraft:is_overworld", "position": { "y": { "min": 160 } } }, "label": "Stand somewhere above the clouds", "icon": "minecraft:feather" },
+        "stone": { "type": "marginalia:advancement", "advancement": "minecraft:story/mine_stone", "label": "Bring back a piece of the mountain", "icon": "minecraft:cobblestone" }
+      },
+      "rewards": {
+        "supplies": { "type": "marginalia:loot_table", "loot_table": "minecraft:chests/village/village_cartographer" },
+        "sight": { "type": "marginalia:command", "command": "effect give @s minecraft:night_vision 60", "label": "Clear sight for a minute", "icon": "minecraft:spyglass" }
+      }
+    }
+  },
+  "spreads": [
+    {
+      "id": "the_hills",
+      "left": [
+        { "type": "heading", "text": "The hills" },
+        { "type": "quest", "quest": "stretch" }
+      ],
+      "right": [
+        { "type": "quest", "quest": "high_ground" }
+      ]
+    }
+  ]
+}
