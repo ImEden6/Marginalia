@@ -1,6 +1,7 @@
 package com.mervyn.marginalia.client;
 
 import com.mervyn.marginalia.Constants;
+import com.mervyn.marginalia.core.PageTurner;
 import com.mervyn.marginalia.platform.Services;
 
 import java.io.IOException;
@@ -13,12 +14,18 @@ import java.util.Properties;
 public class ClientConfig {
 
     private static final String TURN_MILLIS = "turn_millis";
+    private static final String REDUCED_MOTION = "reduced_motion";
     private static final Path FILE = Services.PLATFORM.getConfigDir().resolve("marginalia-client.properties");
 
-    private static int turnMillis = 180;
+    private static int turnMillis = PageTurner.USUAL_MILLIS;
+    private static boolean reducedMotion;
 
     public static int turnMillis() {
-        return turnMillis;
+        return reducedMotion ? 0 : turnMillis;
+    }
+
+    public static boolean reducedMotion() {
+        return reducedMotion;
     }
 
     public static void load() {
@@ -28,12 +35,14 @@ public class ClientConfig {
                 try (Reader reader = Files.newBufferedReader(FILE)) {
                     properties.load(reader);
                 }
-                turnMillis = Math.clamp(Integer.parseInt(properties.getProperty(TURN_MILLIS, "180").trim()), 0, 2000);
+                turnMillis = Math.clamp(Integer.parseInt(properties.getProperty(TURN_MILLIS, String.valueOf(turnMillis)).trim()), 0, 2000);
+                reducedMotion = Boolean.parseBoolean(properties.getProperty(REDUCED_MOTION, "false").trim());
             } else {
                 properties.setProperty(TURN_MILLIS, String.valueOf(turnMillis));
+                properties.setProperty(REDUCED_MOTION, String.valueOf(reducedMotion));
                 Files.createDirectories(FILE.getParent());
                 try (Writer writer = Files.newBufferedWriter(FILE)) {
-                    properties.store(writer, "How long a page takes to turn. 0 turns pages instantly.");
+                    properties.store(writer, "turn_millis is how long a page takes to turn, 0 turns pages instantly. reduced_motion=true stops every animation in the book.");
                 }
             }
         } catch (IOException | NumberFormatException e) {

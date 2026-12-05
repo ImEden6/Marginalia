@@ -8,6 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
+import org.joml.Matrix3x2f;
 import org.joml.Vector2f;
 
 public class PageCanvas {
@@ -34,8 +35,24 @@ public class PageCanvas {
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, height, alpha);
     }
 
+    public void tinted(Identifier sprite, int x, int y, int width, int height, int colour) {
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, height, colour);
+    }
+
+    public void spriteFromLeft(Identifier sprite, int x, int y, int width, int height, int shown) {
+        if (shown > 0) {
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, width, height, 0, 0, x, y, shown, height);
+        }
+    }
+
     public void picture(Identifier texture, int x, int y, int width, int height) {
-        graphics.blit(texture, x, y, x + width, y + height, 0, 1, 0, 1);
+        picture(texture, x, y, width, height, 0, 0, width, height);
+    }
+
+    public void picture(Identifier texture, int x, int y, int width, int height, int fromX, int fromY, int toX, int toY) {
+        if (toX > fromX && toY > fromY && WebpTexture.isReady(texture)) {
+            graphics.blit(texture, x + fromX, y + fromY, x + toX, y + toY, (float) fromX / width, (float) toX / width, (float) fromY / height, (float) toY / height);
+        }
     }
 
     public void text(FormattedCharSequence line, int x, int y, int colour) {
@@ -64,6 +81,22 @@ public class PageCanvas {
 
     public void handCursor() {
         graphics.requestCursor(CursorTypes.POINTING_HAND);
+    }
+
+    public void dragCursor() {
+        graphics.requestCursor(CursorTypes.RESIZE_EW);
+    }
+
+    public void textCursor() {
+        graphics.requestCursor(CursorTypes.IBEAM);
+    }
+
+    public void grabCursor() {
+        graphics.requestCursor(CursorTypes.RESIZE_ALL);
+    }
+
+    public void lean(float slope, int width) {
+        graphics.pose().mul(new Matrix3x2f(1, slope, 0, 1, 0, -slope * width / 2));
     }
 
     public void push() {

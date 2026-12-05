@@ -1,6 +1,7 @@
 package com.mervyn.marginalia.network;
 
 import com.mervyn.marginalia.client.ClientLibrary;
+import com.mervyn.marginalia.item.JournalNotes;
 import com.mervyn.marginalia.quest.QuestEvents;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -24,6 +25,8 @@ public class Payloads {
         registrar.toClient(ChapterPayload.TYPE, ChapterPayload.CODEC, ClientLibrary::receive);
         registrar.toClient(ProgressPayload.TYPE, ProgressPayload.CODEC, ClientLibrary::receive);
         registrar.toServer(ClaimPayload.TYPE, ClaimPayload.CODEC, QuestEvents::claim);
-        registrar.toServer(HandInPayload.TYPE, HandInPayload.CODEC, QuestEvents::handIn);
+        registrar.toServer(ClickPayload.TYPE, ClickPayload.CODEC, QuestEvents::click);
+        registrar.toServer(OpenedPayload.TYPE, OpenedPayload.CODEC, JournalNotes::opened);
+        registrar.toServer(EditPayload.TYPE, EditPayload.CODEC, JournalNotes::edit);
     }
 }

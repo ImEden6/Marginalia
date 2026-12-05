@@ -8,6 +8,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.ExtraCodecs;
@@ -32,23 +33,36 @@ public record ItemObjective(ExtraCodecs.TagOrElementLocation item, int count, bo
     ).apply(instance, ItemObjective::new));
 
     @Override
-    public int measure(ServerPlayer player, int soFar) {
+    public int measure(ServerPlayer player, int start, int soFar) {
         return consume ? soFar : Math.min(count, Pockets.count(player, this::matches));
     }
 
     @Override
-    public int handIn(ServerPlayer player, int soFar) {
+    public boolean isClickable() {
+        return consume;
+    }
+
+    @Override
+    public int click(ServerPlayer player, int soFar) {
         if (!consume || soFar >= count) {
             return soFar;
         }
         return soFar + Pockets.take(player, this::matches, count - soFar);
     }
 
+    @Override
+    public Component status(int count) {
+        return consume && count < this.count
+                ? Component.translatable("marginalia.hand_in", count, this.count)
+                : TrackedObjective.super.status(count);
+    }
+
     public boolean matches(ItemStack stack) {
         return item.tag() ? stack.is(TagKey.create(Registries.ITEM, item.id())) : stack.is(BuiltInRegistries.ITEM.getValue(item.id()));
     }
 
-    public List<ItemStack> examples() {
+    @Override
+    public List<ItemStack> pictures() {
         if (!item.tag()) {
             return List.of(new ItemStack(BuiltInRegistries.ITEM.getValue(item.id())));
         }

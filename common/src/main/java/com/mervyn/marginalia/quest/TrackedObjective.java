@@ -1,11 +1,42 @@
 package com.mervyn.marginalia.quest;
 
+import com.mervyn.marginalia.core.Line;
 import com.mervyn.marginalia.core.Objective;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
 
 public interface TrackedObjective extends Objective {
 
-    int measure(ServerPlayer player, int soFar);
+    int measure(ServerPlayer player, int start, int soFar);
 
-    int handIn(ServerPlayer player, int soFar);
+    default OptionalInt start(ServerPlayer player) {
+        return OptionalInt.empty();
+    }
+
+    default boolean isClickable() {
+        return false;
+    }
+
+    default int click(ServerPlayer player, int soFar) {
+        return soFar;
+    }
+
+    Optional<Line> label();
+
+    default Component name() {
+        return Component.empty();
+    }
+
+    default List<ItemStack> pictures() {
+        return List.of();
+    }
+
+    default Component status(int count) {
+        return count() == 1 ? Component.empty() : Component.literal(count + " / " + count());
+    }
 }

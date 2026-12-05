@@ -16,6 +16,11 @@ public record ItemReward(Item item, int count) implements GivenReward {
     ).apply(instance, ItemReward::new));
 
     @Override
+    public ItemStack picture() {
+        return new ItemStack(item, count);
+    }
+
+    @Override
     public void give(ServerPlayer player) {
         int left = count;
         while (left > 0) {

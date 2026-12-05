@@ -7,7 +7,7 @@ import net.minecraft.resources.Identifier;
 
 public class HeadingBlock implements Block {
 
-    private static final Identifier RULE = Constants.id("book/rule");
+    private static final Identifier RULE = Constants.id("book/underline");
 
     private final TextBlock text;
 
@@ -18,12 +18,12 @@ public class HeadingBlock implements Block {
 
     @Override
     public int height() {
-        return text.height() + 5;
+        return text.height() + 6;
     }
 
     @Override
     public void draw(PageCanvas canvas, int mouseX, int mouseY) {
         text.draw(canvas, mouseX, mouseY);
-        canvas.sprite(RULE, 0, text.height() + 1, Page.TEXT_WIDTH, 4);
+        canvas.sprite(RULE, 0, text.height() + 1, Page.TEXT_WIDTH, 5);
     }
 }

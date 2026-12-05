@@ -1,6 +1,8 @@
 package com.mervyn.marginalia;
 
+import com.mervyn.marginalia.command.JournalCommand;
 import com.mervyn.marginalia.data.BookFiles;
+import com.mervyn.marginalia.item.JournalNotes;
 import com.mervyn.marginalia.item.ModItems;
 import com.mervyn.marginalia.network.Payloads;
 import com.mervyn.marginalia.platform.NeoForgeRegistryHelper;
@@ -16,6 +18,8 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -35,6 +39,12 @@ public class MarginaliaNeoForge {
         eventBus.addListener(MarginaliaNeoForge::fillCreativeTabs);
         NeoForge.EVENT_BUS.addListener((AddServerReloadListenersEvent event) -> event.addListener(BookFiles.ID, new BookFiles()));
         NeoForge.EVENT_BUS.addListener((OnDatapackSyncEvent event) -> event.getRelevantPlayers().forEach(QuestEvents::sync));
+        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> JournalCommand.register(event.getDispatcher()));
+        NeoForge.EVENT_BUS.addListener((LivingDeathEvent event) -> {
+            if (event.getEntity() instanceof ServerPlayer player) {
+                JournalNotes.died(player);
+            }
+        });
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> QuestEvents.tick(event.getServer()));
     }
 

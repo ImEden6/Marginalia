@@ -2,5 +2,5 @@ package com.mervyn.marginalia.core;
 
 import java.util.List;
 
-public record Book(Line title, List<String> chapters) {
+public record Book(Line title, List<String> chapters, boolean giveOnFirstJoin, boolean keepOnDeath, boolean quickOpen) {
 }

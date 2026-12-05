@@ -9,6 +9,10 @@ public record Spread(String id, List<Widget> left, List<Widget> right) {
         return Stream.concat(left.stream(), right.stream());
     }
 
+    public Stream<Widget.Note> notes() {
+        return widgets().filter(Widget.Note.class::isInstance).map(Widget.Note.class::cast);
+    }
+
     public boolean shows(String quest) {
         return widgets().anyMatch(widget -> widget instanceof Widget.QuestEntry entry && entry.quest().equals(quest));
     }

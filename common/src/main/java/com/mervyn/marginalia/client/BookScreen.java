@@ -5,15 +5,19 @@ import com.mervyn.marginalia.core.Book;
 import com.mervyn.marginalia.core.Contents;
 import com.mervyn.marginalia.core.Curl;
 import com.mervyn.marginalia.core.Library;
+import com.mervyn.marginalia.core.Note;
 import com.mervyn.marginalia.core.PageRef;
 import com.mervyn.marginalia.core.PageTurner;
+import com.mervyn.marginalia.item.JournalItem;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
+import net.minecraft.world.entity.player.Player;
 
 import java.util.HashMap;
 import java.util.List;
@@ -22,51 +26,82 @@ import java.util.Map;
 public class BookScreen extends CanvasScreen {
 
     private static final Identifier COVER = Constants.id("book/cover");
-    private static final Identifier PAGE_LEFT = Constants.id("book/page_left");
-    private static final Identifier PAGE_RIGHT = Constants.id("book/page_right");
-    private static final Identifier SHADE = Constants.id("book/shade");
-    private static final Identifier SHADOW_LEFT = Constants.id("book/shadow_left");
-    private static final Identifier SHADOW_RIGHT = Constants.id("book/shadow_right");
     private static final Identifier TAB = Constants.id("book/tab_index");
     private static final Identifier TAB_HOVERED = Constants.id("book/tab_index_hovered");
-    private static final int COVER_MARGIN = 6;
+    private static final Identifier[] LEFT_PAGES = {Constants.id("book/page_left_0"), Constants.id("book/page_left_1"), Constants.id("book/page_left_2")};
+    private static final Identifier[] RIGHT_PAGES = {Constants.id("book/page_right_0"), Constants.id("book/page_right_1"), Constants.id("book/page_right_2")};
+    private static final int COVER_WIDTH = 320;
+    private static final int COVER_HEIGHT = 240;
     private static final int EDGE = 12;
     private static final int CORNER = 26;
-    private static final int STRIPS = 24;
     private static final int LONGEST_FRAME = 50;
-    private static final int SHADOW = 24;
-    private static final int TAB_WIDTH = 16;
-    private static final int TAB_HEIGHT = 20;
-    private static final int TAB_Y = 14;
+    private static final int TAB_WIDTH = 18;
+    private static final int TAB_HEIGHT = 17;
+    private static final int TAB_X = -15;
+    private static final int TAB_Y = 16;
+    private static final int CHAPTER_TABS_Y = 24;
+    private static final int CHAPTER_TABS_X = 2 * Page.WIDTH - 3;
+    private static final int HELD_KEY_GAP = 90;
+    private static final int WHEEL_REST = 200;
+    private static final int DRAG_START = 3;
+    private static final double CLOSEST_GRIP = 0.5;
+    private static final int AWAY = Integer.MIN_VALUE / 2;
 
     private static final Map<String, PageRef> LAST_OPENED = new HashMap<>();
 
     private final String bookId;
+    private final HeldJournal journal;
+    private final NoteEditor editor;
     private Contents contents;
     private List<Page> index;
     private final Map<Integer, List<Page>> spreads = new HashMap<>();
+    private final Moments moments = new Moments();
+    private final IndexFilter filter = new IndexFilter();
+    private final CornerLift leftCorner = new CornerLift(false);
+    private final CornerLift rightCorner = new CornerLift(true);
     private PageTurner turner;
+    private ChapterTabs tabs;
+    private StickyNotes notes;
+    private Ribbons ribbons;
     private int revision = -1;
     private long lastFrame;
     private int left;
     private int top;
+    private int heldKey;
+    private int pressed;
+    private double pressX;
+    private float grip;
+    private boolean dragged;
+    private double wheel;
+    private long lastWheel;
 
-    private BookScreen(String bookId, Component title) {
+    private BookScreen(String bookId, Component title, int slot) {
         super(title);
         this.bookId = bookId;
+        journal = new HeldJournal(slot);
+        editor = new NoteEditor(font, journal);
     }
 
-    public static void open(Identifier bookId) {
-        Minecraft minecraft = Minecraft.getInstance();
-        Map<String, Book> books = ClientLibrary.library().books();
-        String id = bookId != null ? bookId.toString() : books.size() == 1 ? books.keySet().iterator().next() : "";
-        if (books.containsKey(id)) {
-            new BookScreen(id, TextBlock.styled(books.get(id).title())).show();
-        } else if (minecraft.player != null) {
-            minecraft.player.sendOverlayMessage(id.isEmpty()
+    public static void open(int slot) {
+        Player player = Minecraft.getInstance().player;
+        Library library = ClientLibrary.library();
+        String id = JournalItem.book(player.getInventory().getItem(slot), library);
+        if (id != null && library.books().containsKey(id)) {
+            new BookScreen(id, TextBlock.styled(library.books().get(id).title()), slot).show();
+        } else {
+            player.sendOverlayMessage(id == null
                     ? Component.translatable("marginalia.no_book")
                     : Component.translatable("marginalia.unknown_book", id));
         }
+    }
+
+    static boolean isOpen() {
+        return current() instanceof BookScreen;
+    }
+
+    @Override
+    public void added() {
+        BookSounds.open();
     }
 
     @Override
@@ -87,7 +122,8 @@ public class BookScreen extends CanvasScreen {
         PageRef here = contents == null
                 ? LAST_OPENED.getOrDefault(bookId, PageRef.INDEX)
                 : contents.pages().get(turner.target());
-        index = writer().index(book);
+        index = writer().index(book, filter, this::refresh);
+        tabs = new ChapterTabs(library, book);
         Contents fresh = Contents.of(library, book, index.size() / 2);
         spreads.clear();
         revision = ClientLibrary.revision();
@@ -98,10 +134,13 @@ public class BookScreen extends CanvasScreen {
             turner.reset(fresh.size(), spread);
         }
         contents = fresh;
+        notes = new StickyNotes(font, journal, editor, contents, TAB_Y + TAB_HEIGHT + 4, CHAPTER_TABS_Y + tabs.bottom() + 4,
+                (page, target) -> open(PageRef.parse(target, page.chapter())));
+        ribbons = new Ribbons(journal, contents, title);
     }
 
     private PageWriter writer() {
-        return new PageWriter(font, ClientLibrary.library(), this::open);
+        return new PageWriter(font, ClientLibrary.library(), moments, this::open);
     }
 
     private void open(PageRef ref) {
@@ -120,7 +159,13 @@ public class BookScreen extends CanvasScreen {
     }
 
     @Override
-    protected void draw(PageCanvas canvas, int mouseX, int mouseY) {
+    protected void draw(PageCanvas canvas, int screenX, int screenY) {
+        if (!journal.isStillThere(bookId)) {
+            onClose();
+            return;
+        }
+        int mouseX = editor.isOpen() ? AWAY : screenX;
+        int mouseY = editor.isOpen() ? AWAY : screenY;
         if (revision != ClientLibrary.revision()) {
             refresh();
             if (contents == null || !ClientLibrary.library().books().containsKey(bookId)) {
@@ -128,34 +173,81 @@ public class BookScreen extends CanvasScreen {
             }
         }
         long now = Util.getMillis();
-        turner.hover(cornerAt(mouseX, mouseY));
-        if (turner.advance(Math.min(now - lastFrame, LONGEST_FRAME))) {
-            playPageTurn();
-        }
+        float elapsed = Math.min(now - lastFrame, LONGEST_FRAME);
         lastFrame = now;
+        switch (turner.advance(elapsed)) {
+            case TURN -> BookSounds.pageTurn();
+            case RIFFLE -> BookSounds.riffle();
+            case NONE -> {
+            }
+        }
+        boolean still = turner.isStill();
+        moments.frame(now, still);
 
-        boolean overTab = isOverTab(mouseX, mouseY);
-        canvas.sprite(overTab ? TAB_HOVERED : TAB, left - TAB_WIDTH, top + TAB_Y, TAB_WIDTH, TAB_HEIGHT);
-        if (overTab) {
+        canvas.sprite(COVER, (width - COVER_WIDTH) / 2, (height - COVER_HEIGHT) / 2, COVER_WIDTH, COVER_HEIGHT);
+        drawTabs(canvas, mouseX, mouseY, false);
+        canvas.push();
+        canvas.move(left, top);
+        ribbons.draw(canvas, turner.target(), notes.isHeld() ? null : ribbons.at(mouseX - left, mouseY - top));
+        notes.drawBehind(canvas, turner.target(), mouseX - left, mouseY - top);
+        canvas.pop();
+        int hoverX = still && !notes.isHeld() ? mouseX : AWAY;
+        drawPage(canvas, turner.startsForward() ? turner.nearSpread() : turner.farSpread(), false, left, hoverX, mouseY);
+        drawPage(canvas, turner.startsForward() ? turner.farSpread() : turner.nearSpread(), true, left + Page.WIDTH, hoverX, mouseY);
+        drawTabs(canvas, mouseX, mouseY, true);
+        Paper hovered = still && !notes.isHeld() ? notes.at(turner.target(), mouseX - left, mouseY - top) : null;
+        if (hovered != null) {
             canvas.handCursor();
-            canvas.tooltip(Component.translatable("marginalia.index"));
+            if (hovered.note() != null && !journal.wrote(hovered.note())) {
+                canvas.tooltip(Component.translatable("marginalia.note.writer", hovered.note().name()));
+            }
         }
-        canvas.sprite(COVER, left - COVER_MARGIN, top - COVER_MARGIN, 2 * (Page.WIDTH + COVER_MARGIN), Page.HEIGHT + 2 * COVER_MARGIN);
-        int hoverX = turner.settled() ? mouseX : Integer.MIN_VALUE / 2;
-        int before = Math.min(turner.from(), turner.to());
-        int after = Math.max(turner.from(), turner.to());
-        drawFlat(canvas, before, false, hoverX, mouseY);
-        drawFlat(canvas, after, true, hoverX, mouseY);
-        if (before != after) {
-            drawLeaf(canvas, before, after);
+        int corner = still && hovered == null && !notes.isHeld() ? cornerAt(mouseX, mouseY) : 0;
+        drawCorner(canvas, leftCorner, corner < 0 && turner.target() > 0, elapsed, still);
+        drawCorner(canvas, rightCorner, corner > 0 && turner.target() < contents.size() - 1, elapsed, still);
+        if (turner.isHeld()) {
+            canvas.dragCursor();
         }
-        if (cornerAt(mouseX, mouseY) != 0) {
+        if (!still) {
+            new LeafPainter(canvas, left + Page.WIDTH, top, height, (spread, right) -> drawPage(canvas, spread, right, AWAY, 0)).draw(turner.leaves());
+        }
+        canvas.push();
+        canvas.move(left, top);
+        notes.drawHeld(canvas, mouseX - left, mouseY - top);
+        canvas.pop();
+        if (editor.isOpen()) {
+            editor.draw(canvas, width, height, screenX, screenY);
+        }
+    }
+
+    private void drawCorner(PageCanvas canvas, CornerLift corner, boolean hovered, float elapsed, boolean still) {
+        if (!still) {
+            corner.drop();
+            return;
+        }
+        corner.move(hovered, elapsed);
+        corner.draw(canvas, left, top);
+        if (hovered) {
             canvas.handCursor();
         }
     }
 
-    private void drawFlat(PageCanvas canvas, int spread, boolean right, int mouseX, int mouseY) {
-        int x = right ? left + Page.WIDTH : left;
+    private void drawTabs(PageCanvas canvas, int mouseX, int mouseY, boolean overPages) {
+        if (!overPages) {
+            boolean overTab = isOverTab(mouseX, mouseY);
+            canvas.sprite(overTab ? TAB_HOVERED : TAB, left + TAB_X, top + TAB_Y, TAB_WIDTH, TAB_HEIGHT);
+            if (overTab) {
+                canvas.handCursor();
+                canvas.tooltip(Component.translatable("marginalia.index"));
+            }
+        }
+        canvas.push();
+        canvas.move(left + CHAPTER_TABS_X, top + CHAPTER_TABS_Y);
+        tabs.draw(canvas, mouseX - left - CHAPTER_TABS_X, mouseY - top - CHAPTER_TABS_Y, contents.pages().get(turner.target()).chapter(), overPages);
+        canvas.pop();
+    }
+
+    private void drawPage(PageCanvas canvas, int spread, boolean right, int x, int mouseX, int mouseY) {
         canvas.push();
         canvas.move(x, top);
         drawPage(canvas, spread, right, mouseX - x, mouseY - top);
@@ -163,56 +255,11 @@ public class BookScreen extends CanvasScreen {
     }
 
     private void drawPage(PageCanvas canvas, int spread, boolean right, int mouseX, int mouseY) {
-        canvas.sprite(right ? PAGE_RIGHT : PAGE_LEFT, 0, 0, Page.WIDTH, Page.HEIGHT);
+        canvas.sprite((right ? RIGHT_PAGES : LEFT_PAGES)[spread % 3], 0, 0, Page.WIDTH, Page.HEIGHT);
         page(spread, right).draw(canvas, mouseX, mouseY);
         Component number = Component.literal(String.valueOf(spread * 2 + (right ? 2 : 1)));
         canvas.text(number.getVisualOrderText(), (Page.WIDTH - font.width(number)) / 2, Page.HEIGHT - 15, Ink.FADED);
-    }
-
-    private void drawLeaf(PageCanvas canvas, int before, int after) {
-        Curl curl = Curl.of(turner.progress(), turner.to() > turner.from(), Page.WIDTH, STRIPS);
-        int spine = left + Page.WIDTH;
-        float step = (float) Page.WIDTH / STRIPS;
-        drawShadow(canvas, spine, curl);
-        for (int i = 0; i < STRIPS; i++) {
-            boolean front = curl.x()[i + 1] >= curl.x()[i];
-            float from = spine + Math.min(curl.x()[i], curl.x()[i + 1]);
-            float to = spine + Math.max(curl.x()[i], curl.x()[i + 1]);
-            int clipLeft = Math.round(from);
-            int clipRight = Math.round(to);
-            if (clipLeft == clipRight) {
-                continue;
-            }
-            float scale = (curl.scale()[i] + curl.scale()[i + 1]) / 2;
-            float squeeze = (to - from) / step;
-            float source = front ? i * step : Page.WIDTH - (i + 1) * step;
-            float y = top + Page.HEIGHT / 2F * (1 - scale);
-            canvas.clip(clipLeft, 0, clipRight, height);
-            canvas.push();
-            canvas.move(from - source * squeeze, y);
-            canvas.stretch(squeeze, scale);
-            drawPage(canvas, front ? before : after, front, Integer.MIN_VALUE / 2, 0);
-            canvas.sprite(SHADE, 0, 0, Page.WIDTH, Page.HEIGHT, 0.45F * curl.shade()[i]);
-            canvas.pop();
-            canvas.unclip();
-        }
-    }
-
-    private void drawShadow(PageCanvas canvas, int spine, Curl curl) {
-        int edge = spine;
-        int farEdge = spine;
-        for (float x : curl.x()) {
-            edge = Math.max(edge, Math.round(spine + x));
-            farEdge = Math.min(farEdge, Math.round(spine + x));
-        }
-        int right = Math.min(SHADOW, spine + Page.WIDTH - edge);
-        if (right > 0) {
-            canvas.sprite(SHADOW_RIGHT, edge, top, right, Page.HEIGHT, 0.6F);
-        }
-        int leftWidth = Math.min(SHADOW, farEdge - left);
-        if (leftWidth > 0 && farEdge < spine) {
-            canvas.sprite(SHADOW_LEFT, farEdge - leftWidth, top, leftWidth, Page.HEIGHT, 0.6F);
-        }
+        notes.draw(canvas, spread, right, mouseX, mouseY);
     }
 
     private int cornerAt(double x, double y) {
@@ -227,7 +274,7 @@ public class BookScreen extends CanvasScreen {
     }
 
     private boolean isOverTab(double x, double y) {
-        return x >= left - TAB_WIDTH && x < left && y >= top + TAB_Y && y < top + TAB_Y + TAB_HEIGHT;
+        return x >= left + TAB_X && x < left && y >= top + TAB_Y && y < top + TAB_Y + TAB_HEIGHT;
     }
 
     @Override
@@ -235,32 +282,143 @@ public class BookScreen extends CanvasScreen {
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseClicked(event, doubleClick);
         }
+        if (editor.isOpen()) {
+            editor.click(event.x(), event.y(), width, height, event.hasShiftDown());
+            return true;
+        }
+        int x = (int) event.x() - left;
+        int y = (int) event.y() - top;
         int corner = cornerAt(event.x(), event.y());
-        if (isOverTab(event.x(), event.y())) {
+        Paper paper = turner.isReadable() ? notes.at(turner.target(), x, y) : null;
+        String ribbon = ribbons.at(x, y);
+        int flagged = notes.flagTarget(turner.target(), x, y);
+        String chapter = tabs.at((int) event.x() - left - CHAPTER_TABS_X, (int) event.y() - top - CHAPTER_TABS_Y);
+        if (chapter != null) {
+            open(new PageRef(chapter, ""));
+        } else if (isOverTab(event.x(), event.y())) {
             open(PageRef.INDEX);
-        } else if (corner > 0) {
-            turner.next();
-        } else if (corner < 0) {
-            turner.previous();
-        } else if (turner.settled()) {
+        } else if (paper != null) {
+            if (!paper.follow(x - (paper.right() ? Page.WIDTH : 0), y)) {
+                notes.press(paper, x, y);
+            }
+        } else if (StickyNotes.isOverPad(x, y)) {
+            notes.tearOff(contents.pages().get(turner.target()), x, y);
+        } else if (ribbon != null) {
+            ribbons.click(ribbon, turner.target(), turner::goTo);
+        } else if (flagged >= 0) {
+            turner.goTo(flagged);
+        } else if (isOverPages(event.x(), event.y())) {
             boolean right = event.x() >= left + Page.WIDTH;
-            return page(turner.from(), right).click((int) event.x() - (right ? left + Page.WIDTH : left), (int) event.y() - top);
+            boolean clicked = corner == 0 && turner.isReadable()
+                    && page(turner.target(), right).click((int) event.x() - (right ? left + Page.WIDTH : left), (int) event.y() - top);
+            if (!clicked) {
+                press(event.x(), right, corner != 0);
+            }
+        }
+        return true;
+    }
+
+    private void press(double x, boolean right, boolean atEdge) {
+        pressed = right ? 1 : -1;
+        pressX = x;
+        dragged = false;
+        double reach = Math.abs(x - left - Page.WIDTH) / Page.WIDTH;
+        grip = (float) Math.clamp(reach, CLOSEST_GRIP, 1);
+        if (atEdge && !turner.grab(pressed)) {
+            if (right) {
+                turner.next();
+            } else {
+                turner.previous();
+            }
+            pressed = 0;
+        }
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (editor.isOpen()) {
+            editor.drag(event.x(), event.y(), width, height);
+            return true;
+        }
+        if (notes.isHeld()) {
+            notes.drag((int) event.x() - left, (int) event.y() - top);
+            return true;
+        }
+        if (pressed == 0) {
+            return super.mouseDragged(event, dx, dy);
+        }
+        float inward = (float) (pressX - event.x()) * pressed;
+        if (!dragged && inward > DRAG_START) {
+            dragged = true;
+            if (!turner.isHeld() && !turner.grab(pressed)) {
+                if (ClientConfig.turnMillis() == 0) {
+                    turner.goTo(turner.target() + pressed);
+                }
+                pressed = 0;
+            }
+        }
+        if (dragged) {
+            turner.hold(Curl.progressAt(grip * Page.WIDTH - inward, grip, Page.WIDTH, LeafPainter.STRIPS));
         }
         return true;
     }
 
     @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (notes.isHeld()) {
+            Note picked = notes.letGo(turner.target(), (int) event.x() - left, (int) event.y() - top);
+            if (picked != null) {
+                editor.open(picked, left + (picked.right() ? Page.WIDTH : 0) + picked.spot().x(), top + picked.spot().y());
+            }
+            return true;
+        }
+        if (pressed != 0 && turner.isHeld()) {
+            if (dragged) {
+                turner.letGo();
+            } else {
+                turner.push();
+            }
+        }
+        pressed = 0;
+        return super.mouseReleased(event);
+    }
+
+    private boolean isOverPages(double x, double y) {
+        return x >= left && x < left + 2 * Page.WIDTH && y >= top && y < top + Page.HEIGHT;
+    }
+
+    @Override
     public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
-        if (scrollY < 0) {
+        if (editor.isOpen()) {
+            return true;
+        }
+        long now = Util.getMillis();
+        if (now - lastWheel > WHEEL_REST || wheel * scrollY < 0) {
+            wheel = 0;
+        }
+        lastWheel = now;
+        wheel += scrollY;
+        while (wheel <= -1) {
             turner.next();
-        } else if (scrollY > 0) {
+            wheel++;
+        }
+        while (wheel >= 1) {
             turner.previous();
+            wheel--;
         }
         return true;
     }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (editor.isOpen()) {
+            editor.key(event);
+            return true;
+        }
+        if (event.key() == heldKey && turner.sinceLaunch() < HELD_KEY_GAP) {
+            return true;
+        }
+        heldKey = event.key();
         switch (event.key()) {
             case InputConstants.KEY_RIGHT, InputConstants.KEY_D, InputConstants.KEY_PAGEDOWN -> turner.next();
             case InputConstants.KEY_LEFT, InputConstants.KEY_A, InputConstants.KEY_PAGEUP -> turner.previous();
@@ -277,7 +435,24 @@ public class BookScreen extends CanvasScreen {
     }
 
     @Override
+    public boolean charTyped(CharacterEvent event) {
+        if (editor.isOpen()) {
+            editor.type(event);
+            return true;
+        }
+        return super.charTyped(event);
+    }
+
+    @Override
+    public boolean keyReleased(KeyEvent event) {
+        heldKey = 0;
+        return super.keyReleased(event);
+    }
+
+    @Override
     public void removed() {
+        editor.close();
+        BookSounds.close();
         if (contents != null) {
             LAST_OPENED.put(bookId, contents.pages().get(turner.target()));
         }

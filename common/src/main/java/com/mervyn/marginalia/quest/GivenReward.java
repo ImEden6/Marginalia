@@ -1,9 +1,24 @@
 package com.mervyn.marginalia.quest;
 
+import com.mervyn.marginalia.core.Line;
 import com.mervyn.marginalia.core.Reward;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.Optional;
 
 public interface GivenReward extends Reward {
 
     void give(ServerPlayer player);
+
+    ItemStack picture();
+
+    default Optional<Component> describe() {
+        return Optional.empty();
+    }
+
+    static Component text(Line line) {
+        return line.translate() ? Component.translatable(line.text()) : Component.literal(line.text());
+    }
 }

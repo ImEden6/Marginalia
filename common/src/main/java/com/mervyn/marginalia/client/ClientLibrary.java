@@ -6,6 +6,7 @@ import com.mervyn.marginalia.Constants;
 import com.mervyn.marginalia.core.Book;
 import com.mervyn.marginalia.core.Chapter;
 import com.mervyn.marginalia.core.Library;
+import com.mervyn.marginalia.core.Quest;
 import com.mervyn.marginalia.core.QuestProgress;
 import com.mervyn.marginalia.data.BookCodecs;
 import com.mervyn.marginalia.network.BooksPayload;
@@ -56,9 +57,24 @@ public class ClientLibrary {
     public static void receive(ProgressPayload payload) {
         if (payload.everything()) {
             PROGRESS.clear();
+            Moments.forget();
+        } else {
+            payload.quests().forEach(ClientLibrary::notice);
         }
         PROGRESS.putAll(payload.quests());
         revision++;
+    }
+
+    private static void notice(String id, QuestProgress fresh) {
+        Quest quest = library.quest(id);
+        if (quest == null) {
+            return;
+        }
+        QuestProgress old = progress(id);
+        Moments.changed(id, quest, old, fresh);
+        if (fresh.complete() && !old.complete() && !BookScreen.isOpen()) {
+            BookToast.finished(TextBlock.styled(quest.title()));
+        }
     }
 
     private static void finishIfDone() {

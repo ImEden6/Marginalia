@@ -11,48 +11,73 @@ import com.mervyn.marginalia.core.Spread;
 import com.mervyn.marginalia.core.Widget;
 import net.minecraft.client.gui.Font;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 
 public class PageWriter {
 
+    private static final int ROW_BELOW = 22;
+
     private final Font font;
     private final Library library;
+    private final Moments moments;
     private final Consumer<PageRef> open;
 
-    public PageWriter(Font font, Library library, Consumer<PageRef> open) {
+    public PageWriter(Font font, Library library, Moments moments, Consumer<PageRef> open) {
         this.font = font;
         this.library = library;
+        this.moments = moments;
         this.open = open;
     }
 
-    public List<Page> index(Book book) {
+    public List<Page> index(Book book, IndexFilter filter, Runnable filtered) {
+        List<Page> pages = index(book, new IndexFilter(), filter, filtered);
+        if (filter.isEmpty()) {
+            return pages;
+        }
+        List<Page> found = index(book, filter, filter, filtered);
+        while (found.size() < pages.size()) {
+            found.add(new Page());
+        }
+        return found;
+    }
+
+    private List<Page> index(Book book, IndexFilter filter, IndexFilter shown, Runnable filtered) {
         List<Page> pages = new ArrayList<>();
         Page page = new Page();
         pages.add(page);
         page.add(new HeadingBlock(font, TextBlock.styled(book.title())), 0);
+        page.addAtBottom(new FilterBlock(shown, filtered));
+        boolean empty = true;
         for (String id : book.chapters()) {
             Chapter chapter = library.chapters().get(id);
             if (chapter == null) {
                 continue;
             }
+            List<String> quests = chapter.quests().keySet().stream().filter(quest -> filter.shows(library, Library.questId(id, quest), chapter.quests().get(quest))).toList();
+            if (quests.isEmpty() && !filter.isEmpty()) {
+                continue;
+            }
+            empty = false;
             int done = (int) chapter.quests().keySet().stream().filter(quest -> ClientLibrary.progress(Library.questId(id, quest)).complete()).count();
             ItemStack icon = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(chapter.icon())));
-            page = place(pages, page, IndexRow.chapter(font, TextBlock.styled(chapter.title()), icon, done, chapter.quests().size(), () -> open.accept(new PageRef(id, ""))), 5);
-            for (Map.Entry<String, Quest> entry : chapter.quests().entrySet()) {
-                QuestProgress progress = ClientLibrary.progress(Library.questId(id, entry.getKey()));
-                PageRef target = chapter.spreads().stream()
-                        .filter(spread -> spread.shows(entry.getKey()))
-                        .findFirst()
-                        .map(spread -> new PageRef(id, spread.id()))
-                        .orElse(new PageRef(id, ""));
-                page = place(pages, page, IndexRow.quest(font, TextBlock.styled(entry.getValue().title()), progress.complete(), progress.canClaim(entry.getValue()), () -> open.accept(target)), 1);
+            page = place(pages, page, IndexRow.chapter(font, TextBlock.styled(chapter.title()), icon, done, chapter.quests().size(), () -> open.accept(new PageRef(id, ""))), 5, quests.isEmpty() ? 0 : ROW_BELOW);
+            for (String name : quests) {
+                Quest entry = chapter.quests().get(name);
+                String quest = Library.questId(id, name);
+                QuestProgress progress = ClientLibrary.progress(quest);
+                boolean locked = !library.unlocked(quest, ClientLibrary::progress);
+                page = place(pages, page, IndexRow.quest(font, moments, quest, TextBlock.styled(entry.title()), progress.complete(), locked, progress.canClaim(entry), () -> open.accept(library.pageOf(quest))), 1, 0);
             }
+        }
+        if (empty) {
+            page.add(new TextBlock(font, Component.translatable("marginalia.nothing_found"), Page.TEXT_WIDTH, Ink.FAINT, true, link -> {
+            }), 12);
         }
         if (pages.size() % 2 == 1) {
             pages.add(new Page());
@@ -60,8 +85,8 @@ public class PageWriter {
         return pages;
     }
 
-    private static Page place(List<Page> pages, Page page, Block block, int gap) {
-        if (page.fits(block, gap)) {
+    private static Page place(List<Page> pages, Page page, Block block, int gap, int below) {
+        if (page.fits(block, gap + below)) {
             page.add(block, gap);
             return page;
         }
@@ -74,23 +99,38 @@ public class PageWriter {
     public List<Page> spread(PageRef ref) {
         Chapter chapter = library.chapters().get(ref.chapter());
         Spread spread = chapter.spreads().stream().filter(candidate -> candidate.id().equals(ref.spread())).findFirst().orElseThrow();
-        return List.of(page(ref, chapter, spread.left(), "left"), page(ref, chapter, spread.right(), "right"));
+        return List.of(page(ref, chapter, spread, spread.left(), "left"), page(ref, chapter, spread, spread.right(), "right"));
     }
 
-    private Page page(PageRef ref, Chapter chapter, List<Widget> widgets, String side) {
+    private void openQuest(String quest) {
+        if (library.quest(quest) != null) {
+            open.accept(library.pageOf(quest));
+        }
+    }
+
+    private ImageBlock image(PageRef ref, Chapter chapter, Spread spread, Widget.Image image) {
+        String quest = image.quest().or(() -> spread.widgets()
+                .filter(Widget.QuestEntry.class::isInstance)
+                .map(widget -> ((Widget.QuestEntry) widget).quest())
+                .findFirst()).orElse("");
+        return new ImageBlock(font, image, moments, Library.questId(ref.chapter(), quest), chapter.quests().get(quest));
+    }
+
+    private Page page(PageRef ref, Chapter chapter, Spread spread, List<Widget> widgets, String side) {
         Page page = new Page();
         for (Widget widget : widgets) {
             Block block = switch (widget) {
                 case Widget.Heading heading -> new HeadingBlock(font, TextBlock.styled(heading.text()));
                 case Widget.Text text -> new TextBlock(font, TextBlock.styled(text.text()), Page.TEXT_WIDTH, Ink.DARK, false,
                         target -> open.accept(PageRef.parse(target, ref.chapter())));
-                case Widget.Image image -> new ImageBlock(font, image);
+                case Widget.Image image -> image(ref, chapter, spread, image);
                 case Widget.QuestEntry entry -> chapter.quests().containsKey(entry.quest())
-                        ? new QuestBlock(font, Library.questId(ref.chapter(), entry.quest()), chapter.quests().get(entry.quest()))
+                        ? new QuestBlock(font, Library.questId(ref.chapter(), entry.quest()), library, moments, this::openQuest)
                         : null;
+                case Widget.Note note -> null;
             };
             if (block != null) {
-                page.add(block, 8);
+                page.add(block, 6);
             }
         }
         if (page.isOverfull()) {

@@ -17,6 +17,10 @@ public class Pockets {
         return taken;
     }
 
+    public static ItemStack at(ServerPlayer player, int slot) {
+        return slot >= 0 && slot < player.getInventory().getContainerSize() ? player.getInventory().getItem(slot) : ItemStack.EMPTY;
+    }
+
     public static void give(ServerPlayer player, ItemStack stack) {
         player.getInventory().placeItemBackInInventory(stack);
     }

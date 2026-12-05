@@ -4,12 +4,20 @@ import com.google.gson.JsonObject;
 import com.mervyn.marginalia.core.Book;
 import com.mervyn.marginalia.core.Chapter;
 import com.mervyn.marginalia.core.Line;
+import com.mervyn.marginalia.core.Note;
 import com.mervyn.marginalia.core.Quest;
 import com.mervyn.marginalia.core.Spread;
 import com.mervyn.marginalia.core.Widget;
+import com.mervyn.marginalia.quest.AdvancementObjective;
+import com.mervyn.marginalia.quest.CheckmarkObjective;
+import com.mervyn.marginalia.quest.CommandReward;
+import com.mervyn.marginalia.quest.ExperienceReward;
 import com.mervyn.marginalia.quest.GivenReward;
 import com.mervyn.marginalia.quest.ItemObjective;
 import com.mervyn.marginalia.quest.ItemReward;
+import com.mervyn.marginalia.quest.LocationObjective;
+import com.mervyn.marginalia.quest.LootReward;
+import com.mervyn.marginalia.quest.StatObjective;
 import com.mervyn.marginalia.quest.TrackedObjective;
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
@@ -17,11 +25,15 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ExtraCodecs;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 
 public class BookCodecs {
@@ -30,28 +42,59 @@ public class BookCodecs {
             either -> either.map(text -> new Line(text, false), key -> new Line(key, true)),
             line -> line.translate() ? Either.right(line.text()) : Either.left(line.text()));
 
+    public static final MapCodec<Optional<Item>> ICON = BuiltInRegistries.ITEM.byNameCodec().optionalFieldOf("icon");
+
     private static final Codec<String> ID = Identifier.CODEC.xmap(Identifier::toString, Identifier::parse);
+
+    private static final Codec<String> DYE = DyeColor.CODEC.xmap(DyeColor::getSerializedName, name -> DyeColor.byName(name, null));
+
+    private static final Codec<Widget.Picture> PICTURE = RecordCodecBuilder.create(instance -> instance.group(
+            ID.fieldOf("texture").forGetter(Widget.Picture::texture),
+            ExtraCodecs.POSITIVE_INT.fieldOf("width").forGetter(Widget.Picture::width),
+            ExtraCodecs.POSITIVE_INT.fieldOf("height").forGetter(Widget.Picture::height)
+    ).apply(instance, Widget.Picture::new));
 
     private static final Map<String, MapCodec<? extends Widget>> WIDGETS = Map.of(
             "heading", LINE.fieldOf("text").xmap(Widget.Heading::new, Widget.Heading::text),
             "text", LINE.fieldOf("text").xmap(Widget.Text::new, Widget.Text::text),
             "image", RecordCodecBuilder.<Widget.Image>mapCodec(instance -> instance.group(
                     ID.fieldOf("texture").forGetter(Widget.Image::texture),
+                    ID.optionalFieldOf("coloured").forGetter(Widget.Image::coloured),
+                    Codec.STRING.optionalFieldOf("quest").forGetter(Widget.Image::quest),
+                    Codec.BOOL.optionalFieldOf("taped", true).forGetter(Widget.Image::taped),
                     ExtraCodecs.POSITIVE_INT.fieldOf("width").forGetter(Widget.Image::width),
                     ExtraCodecs.POSITIVE_INT.fieldOf("height").forGetter(Widget.Image::height),
                     LINE.optionalFieldOf("caption").forGetter(Widget.Image::caption)
             ).apply(instance, Widget.Image::new)),
+            "note", RecordCodecBuilder.<Widget.Note>mapCodec(instance -> instance.group(
+                    Codec.STRING.fieldOf("id").forGetter(Widget.Note::id),
+                    Codec.STRING.optionalFieldOf("colour", "yellow").forGetter(Widget.Note::colour),
+                    LINE.optionalFieldOf("text").forGetter(Widget.Note::text),
+                    PICTURE.optionalFieldOf("picture").forGetter(Widget.Note::picture),
+                    Codec.intRange(24, 130).optionalFieldOf("width", Note.WIDTH).forGetter(Widget.Note::width),
+                    AnnotationCodecs.SPOT.fieldOf("at").forGetter(Widget.Note::at)
+            ).apply(instance, Widget.Note::new)),
             "quest", Codec.STRING.fieldOf("quest").xmap(Widget.QuestEntry::new, Widget.QuestEntry::quest));
 
-    private static final Map<String, MapCodec<? extends TrackedObjective>> OBJECTIVES = Map.of("marginalia:item", ItemObjective.CODEC);
+    private static final Map<String, MapCodec<? extends TrackedObjective>> OBJECTIVES = Map.of(
+            "marginalia:item", ItemObjective.CODEC,
+            "marginalia:checkmark", CheckmarkObjective.CODEC,
+            "marginalia:stat", StatObjective.CODEC,
+            "marginalia:advancement", AdvancementObjective.CODEC,
+            "marginalia:location", LocationObjective.CODEC);
 
-    private static final Map<String, MapCodec<? extends GivenReward>> REWARDS = Map.of("marginalia:item", ItemReward.CODEC);
+    private static final Map<String, MapCodec<? extends GivenReward>> REWARDS = Map.of(
+            "marginalia:item", ItemReward.CODEC,
+            "marginalia:experience", ExperienceReward.CODEC,
+            "marginalia:command", CommandReward.CODEC,
+            "marginalia:loot_table", LootReward.CODEC);
 
     private static final Codec<Quest> QUEST = RecordCodecBuilder.create(instance -> instance.group(
             LINE.fieldOf("title").forGetter(Quest::title),
+            Codec.STRING.listOf().optionalFieldOf("requires", List.of()).forGetter(Quest::requires),
             Codec.unboundedMap(Codec.STRING, byType("objective", OBJECTIVES)).fieldOf("objectives").forGetter(quest -> cast(quest.objectives())),
             Codec.unboundedMap(Codec.STRING, byType("reward", REWARDS)).optionalFieldOf("rewards", Map.of()).forGetter(quest -> cast(quest.rewards()))
-    ).apply(instance, (title, objectives, rewards) -> new Quest(title, cast(objectives), cast(rewards))));
+    ).apply(instance, (title, requires, objectives, rewards) -> new Quest(title, requires, cast(objectives), cast(rewards))));
 
     private static final Codec<List<Widget>> PAGE = byType("widget", WIDGETS).listOf();
 
@@ -63,12 +106,16 @@ public class BookCodecs {
 
     private static final Codec<Book> BOOK = RecordCodecBuilder.create(instance -> instance.group(
             LINE.fieldOf("title").forGetter(Book::title),
-            ID.listOf().fieldOf("chapters").forGetter(Book::chapters)
+            ID.listOf().fieldOf("chapters").forGetter(Book::chapters),
+            Codec.BOOL.optionalFieldOf("give_on_first_join", false).forGetter(Book::giveOnFirstJoin),
+            Codec.BOOL.optionalFieldOf("keep_on_death", false).forGetter(Book::keepOnDeath),
+            Codec.BOOL.optionalFieldOf("quick_open", false).forGetter(Book::quickOpen)
     ).apply(instance, Book::new));
 
     private static final Codec<Chapter> CHAPTER = RecordCodecBuilder.create(instance -> instance.group(
             LINE.fieldOf("title").forGetter(Chapter::title),
             ID.optionalFieldOf("icon", "minecraft:paper").forGetter(Chapter::icon),
+            DYE.optionalFieldOf("tab_colour", "").forGetter(Chapter::tabColour),
             Codec.unboundedMap(Codec.STRING, QUEST).optionalFieldOf("quests", Map.of()).forGetter(Chapter::quests),
             SPREAD.listOf().fieldOf("spreads").forGetter(Chapter::spreads)
     ).apply(instance, Chapter::new));

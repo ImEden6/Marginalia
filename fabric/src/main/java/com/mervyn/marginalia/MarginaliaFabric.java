@@ -1,11 +1,15 @@
 package com.mervyn.marginalia;
 
+import com.mervyn.marginalia.command.JournalCommand;
 import com.mervyn.marginalia.data.BookFiles;
+import com.mervyn.marginalia.item.JournalNotes;
 import com.mervyn.marginalia.item.ModItems;
 import com.mervyn.marginalia.network.Payloads;
 import com.mervyn.marginalia.quest.QuestEvents;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -28,6 +32,13 @@ public class MarginaliaFabric implements ModInitializer {
         Marginalia.init();
         ResourceLoader.get(PackType.SERVER_DATA).registerReloadListener(BookFiles.ID, new BookFiles());
         ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, joined) -> QuestEvents.sync(player));
+        CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> JournalCommand.register(dispatcher));
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, damage) -> {
+            if (entity instanceof ServerPlayer player) {
+                JournalNotes.died(player);
+            }
+            return true;
+        });
         ServerTickEvents.END_SERVER_TICK.register(QuestEvents::tick);
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(output -> output.accept(ModItems.JOURNAL.get()));
         Payloads.register(new Payloads.Registrar() {

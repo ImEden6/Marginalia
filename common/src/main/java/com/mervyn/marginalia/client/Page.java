@@ -1,12 +1,14 @@
 package com.mervyn.marginalia.client;
 
+import com.mervyn.marginalia.core.Spot;
+
 import java.util.ArrayList;
 import java.util.List;
 
 public class Page {
 
-    public static final int WIDTH = 144;
-    public static final int HEIGHT = 184;
+    public static final int WIDTH = Spot.PAGE_WIDTH;
+    public static final int HEIGHT = Spot.PAGE_HEIGHT;
     public static final int MARGIN = 14;
     public static final int TEXT_WIDTH = WIDTH - 2 * MARGIN;
     private static final int TOP = 13;
@@ -17,6 +19,7 @@ public class Page {
 
     private final List<Placed> blocks = new ArrayList<>();
     private int next = TOP;
+    private int bottom = BOTTOM;
 
     public void add(Block block, int gap) {
         int y = blocks.isEmpty() ? TOP : next + gap;
@@ -24,12 +27,17 @@ public class Page {
         next = y + block.height();
     }
 
+    public void addAtBottom(Block block) {
+        bottom -= block.height();
+        blocks.add(new Placed(block, bottom));
+    }
+
     public boolean fits(Block block, int gap) {
-        return next + gap + block.height() <= BOTTOM;
+        return next + gap + block.height() <= bottom;
     }
 
     public boolean isOverfull() {
-        return next > BOTTOM;
+        return next > bottom;
     }
 
     public void draw(PageCanvas canvas, int mouseX, int mouseY) {

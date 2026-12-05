@@ -1,121 +1,221 @@
 package com.mervyn.marginalia.core;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+
 public class PageTurner {
 
-    private static final float PEEL = 0.2F;
+    public enum Sound {
+        NONE, TURN, RIFFLE
+    }
+
+    public static final int USUAL_MILLIS = 190;
+    private static final int GAP = 45;
+    private static final int RIFFLE_LEAF = 220;
+    private static final int RIFFLE_DISTANCE = 4;
+    private static final int MOST_LEAVES = 7;
+    private static final int LONGEST_QUEUE = 3;
+    private static final float SLICE = 5;
+
+    private record Launch(Leaf leaf, float gap, Sound sound) {
+    }
 
     private final int millis;
+    private final float pace;
+    private final List<Leaf> leaves = new ArrayList<>();
+    private final Deque<Launch> waiting = new ArrayDeque<>();
     private int spreads;
-    private int from;
-    private int to;
-    private int target;
-    private int hover;
-    private float progress;
-    private boolean moving;
+    private int resting;
+    private float sinceLaunch = Float.MAX_VALUE;
+    private boolean rustle;
 
     public PageTurner(int spreads, int start, int millis) {
         this.spreads = spreads;
         this.millis = millis;
-        from = to = target = clamp(start);
+        pace = (float) millis / USUAL_MILLIS;
+        resting = clamp(start);
     }
 
     public void next() {
-        goTo(target + 1);
+        step(1);
     }
 
     public void previous() {
-        goTo(target - 1);
+        step(-1);
+    }
+
+    public boolean grab(int direction) {
+        boolean free = waiting.isEmpty() && (leaves.isEmpty() || !leaves.getLast().isReturning() && !isHeld() && leaves.getFirst().direction() == direction);
+        int from = target();
+        int to = clamp(from + direction);
+        if (!free || millis == 0 || from == to) {
+            return false;
+        }
+        leaves.add(Leaf.held(from, to, millis));
+        sinceLaunch = 0;
+        return true;
+    }
+
+    public void hold(float progress) {
+        if (isHeld()) {
+            leaves.getLast().hold(progress);
+        }
+    }
+
+    public void letGo() {
+        if (isHeld()) {
+            leaves.getLast().letGo();
+        }
+    }
+
+    public void push() {
+        if (isHeld()) {
+            leaves.getLast().push();
+            rustle = true;
+        }
+    }
+
+    public boolean isHeld() {
+        return !leaves.isEmpty() && leaves.getLast().isHeld();
+    }
+
+    private void step(int direction) {
+        letGo();
+        if (!waiting.isEmpty() && waiting.getLast().leaf.direction() != direction) {
+            waiting.clear();
+            if (leaves.isEmpty() || leaves.getFirst().direction() == direction) {
+                return;
+            }
+        }
+        if (waiting.isEmpty() && !leaves.isEmpty()) {
+            boolean back = leaves.getFirst().direction() != direction;
+            Leaf leaf = back ? leaves.reversed().stream().filter(candidate -> !candidate.isReturning()).findFirst().orElse(null)
+                    : leaves.stream().filter(Leaf::isReturning).findFirst().orElse(null);
+            if (leaf != null) {
+                leaf.turnBack(back);
+                leaves.forEach(Leaf::fillIn);
+                return;
+            }
+        }
+        int target = target();
+        int next = clamp(target + direction);
+        if (next != target && waiting.size() < LONGEST_QUEUE) {
+            turn(target, next);
+        }
     }
 
     public void goTo(int spread) {
-        target = clamp(spread);
+        letGo();
+        int wanted = clamp(spread);
+        waiting.clear();
+        int start = target();
+        int distance = Math.abs(wanted - start);
+        if (distance >= RIFFLE_DISTANCE && millis > 0) {
+            riffle(start, wanted, Math.min(MOST_LEAVES, RIFFLE_DISTANCE + (distance - RIFFLE_DISTANCE) / 4));
+            return;
+        }
+        int direction = Integer.signum(wanted - start);
+        for (int at = start; at != wanted; at += direction) {
+            turn(at, at + direction);
+        }
     }
 
-    public void hover(int direction) {
-        hover = millis == 0 ? 0 : direction;
+    private void turn(int from, int to) {
+        if (millis == 0) {
+            resting = to;
+            rustle = true;
+        } else {
+            waiting.add(new Launch(new Leaf(from, to, millis, false, false), GAP * pace, Sound.TURN));
+        }
+    }
+
+    private void riffle(int from, int to, int count) {
+        for (int i = 0; i < count; i++) {
+            int start = from + (to - from) * i / count;
+            int end = from + (to - from) * (i + 1) / count;
+            int gap = i <= 1 || i == count - 1 ? GAP : count > 5 && i > 2 && i < count - 2 ? 25 : 30;
+            waiting.add(new Launch(new Leaf(start, end, RIFFLE_LEAF * pace, i > 0, i < count - 1), gap * pace, i == 0 ? Sound.RIFFLE : Sound.NONE));
+        }
     }
 
     public void reset(int spreads, int spread) {
         this.spreads = spreads;
-        from = to = target = clamp(spread);
-        progress = 0;
-        moving = false;
+        resting = clamp(spread);
+        leaves.clear();
+        waiting.clear();
     }
 
-    public boolean advance(float elapsed) {
-        boolean started = false;
-        float left = elapsed;
-        while (left > 0) {
-            if (from == to) {
-                int next = target != from ? target : clamp(from + hover);
-                if (next == from) {
-                    return started;
-                }
-                to = next;
-            }
-            boolean turning = turning();
-            if (turning && progress <= PEEL && to != target) {
-                to = target;
-            }
-            float goal = turning ? 1 : hover == direction() && target == from ? PEEL : 0;
-            if (progress == goal) {
-                if (goal == PEEL) {
-                    return started;
-                }
-                to = from;
-                continue;
-            }
-            if (turning && !moving) {
-                started = true;
-            }
-            moving = turning || moving && progress > PEEL;
-            float speed = millis == 0 ? Float.POSITIVE_INFINITY : (to == target || target == from ? 1F : 2F) / millis;
-            float distance = Math.abs(goal - progress);
-            float needed = distance / speed;
-            if (needed > left) {
-                progress += Math.signum(goal - progress) * left * speed;
-                return started;
-            }
-            left -= needed;
-            progress = goal;
-            if (goal == 1) {
-                from = to;
-                progress = 0;
-                moving = false;
+    public Sound advance(float elapsed) {
+        Sound sound = rustle ? Sound.TURN : Sound.NONE;
+        rustle = false;
+        for (float left = elapsed; left > 0; left -= SLICE) {
+            Sound launched = slice(Math.min(left, SLICE));
+            if (launched != Sound.NONE) {
+                sound = launched;
             }
         }
-        return started;
+        return sound;
     }
 
-    private boolean turning() {
-        return target != from && Integer.signum(target - from) == direction();
-    }
-
-    private int direction() {
-        return Integer.signum(to - from);
+    private Sound slice(float elapsed) {
+        boolean blocked = !waiting.isEmpty() && !leaves.isEmpty()
+                && (leaves.getLast().isReturning() || leaves.getFirst().direction() != waiting.getFirst().leaf.direction());
+        leaves.forEach(leaf -> leaf.move(elapsed, blocked ? 2 : leaf.isReturning() ? 1.25F : 1));
+        Sound sound = leaves.stream().anyMatch(Leaf::flopped) ? Sound.TURN : Sound.NONE;
+        while (!leaves.isEmpty() && leaves.getFirst().isDown()) {
+            resting = leaves.removeFirst().end();
+        }
+        while (!leaves.isEmpty() && leaves.getLast().isReturning() && leaves.getLast().isDown()) {
+            leaves.removeLast();
+        }
+        sinceLaunch += elapsed;
+        if (waiting.isEmpty() || blocked && !leaves.isEmpty() || sinceLaunch < waiting.getFirst().gap) {
+            return sound;
+        }
+        Launch launch = waiting.removeFirst();
+        leaves.add(launch.leaf);
+        sinceLaunch = 0;
+        return launch.sound;
     }
 
     private int clamp(int spread) {
         return Math.clamp(spread, 0, Math.max(0, spreads - 1));
     }
 
-    public int from() {
-        return from;
+    public List<Leaf> leaves() {
+        return leaves;
     }
 
-    public int to() {
-        return to;
+    public int nearSpread() {
+        return leaves.isEmpty() ? resting : leaves.getFirst().from();
+    }
+
+    public int farSpread() {
+        return leaves.isEmpty() ? resting : leaves.getLast().to();
+    }
+
+    public boolean startsForward() {
+        return leaves.isEmpty() || leaves.getFirst().isForward();
     }
 
     public int target() {
-        return target;
+        if (!waiting.isEmpty()) {
+            return waiting.getLast().leaf.to();
+        }
+        return leaves.reversed().stream().filter(leaf -> !leaf.isReturning()).findFirst().map(Leaf::to).orElse(nearSpread());
     }
 
-    public float progress() {
-        return progress;
+    public float sinceLaunch() {
+        return sinceLaunch;
     }
 
-    public boolean settled() {
-        return target == from && progress <= PEEL;
+    public boolean isStill() {
+        return leaves.isEmpty() && waiting.isEmpty();
+    }
+
+    public boolean isReadable() {
+        return waiting.isEmpty() && leaves.stream().allMatch(Leaf::isNearlyDown);
     }
 }

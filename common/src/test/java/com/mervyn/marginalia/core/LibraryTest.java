@@ -15,7 +15,7 @@ class LibraryTest {
 
     private static final Reward REWARD = new Reward() {
     };
-    private static final Quest LOGS = new Quest(Line.EMPTY, Map.of("logs", () -> 8), Map.of("axe", REWARD));
+    private static final Quest LOGS = new Quest(Line.EMPTY, List.of(), Map.of("logs", () -> 8), Map.of("axe", REWARD));
 
     private static Spread spread(String id, Widget... widgets) {
         return new Spread(id, List.of(widgets), List.of());
@@ -23,8 +23,8 @@ class LibraryTest {
 
     private static Library library(Spread... spreads) {
         return new Library(
-                Map.of("a:book", new Book(Line.EMPTY, List.of("a:one"))),
-                Map.of("a:one", new Chapter(Line.EMPTY, "", Map.of("logs", LOGS), List.of(spreads))));
+                Map.of("a:book", new Book(Line.EMPTY, List.of("a:one"), false, false, false)),
+                Map.of("a:one", new Chapter(Line.EMPTY, "", "", Map.of("logs", LOGS), List.of(spreads))));
     }
 
     @Test
@@ -45,7 +45,7 @@ class LibraryTest {
                 spread("x", new Widget.QuestEntry("stone")),
                 spread("x", new Widget.Text(new Line("[go](#nowhere)", false)))).problems();
         assertEquals(3, problems.size());
-        assertEquals(1, new Library(Map.of("b", new Book(Line.EMPTY, List.of("missing"))), Map.of()).problems().size());
+        assertEquals(1, new Library(Map.of("b", new Book(Line.EMPTY, List.of("missing"), false, false, false)), Map.of()).problems().size());
     }
 
     @Test
@@ -69,6 +69,40 @@ class LibraryTest {
         assertEquals(Set.of("axe"), claimed.claimed());
     }
 
+    private static Quest needs(String... quests) {
+        return new Quest(Line.EMPTY, List.of(quests), Map.of(), Map.of());
+    }
+
+    @Test
+    void questsUnlockWhenTheirRequirementsAreDone() {
+        Library library = new Library(Map.of(), Map.of(
+                "a:one", new Chapter(Line.EMPTY, "", "", Map.of("logs", LOGS, "planks", needs("logs")), List.of()),
+                "a:two", new Chapter(Line.EMPTY, "", "", Map.of("house", needs("a:one#planks", "a:one#logs")), List.of())));
+        QuestProgress done = QuestProgress.EMPTY.finish(LOGS);
+        assertTrue(done.complete());
+        assertTrue(library.unlocked("a:one#logs", id -> QuestProgress.EMPTY));
+        assertFalse(library.unlocked("a:one#planks", id -> QuestProgress.EMPTY));
+        assertTrue(library.unlocked("a:one#planks", id -> id.equals("a:one#logs") ? done : QuestProgress.EMPTY));
+        assertFalse(library.unlocked("a:two#house", id -> id.equals("a:one#logs") ? done : QuestProgress.EMPTY));
+        assertEquals(List.of(), library.problems());
+    }
+
+    @Test
+    void reportsQuestsThatCanNeverUnlock() {
+        Library library = new Library(Map.of(), Map.of("a:one", new Chapter(Line.EMPTY, "", "", Map.of(
+                "chicken", needs("egg"), "egg", needs("chicken"), "omelette", needs("egg"), "lost", needs("gone")), List.of())));
+        List<String> problems = library.problems();
+        assertEquals(3, problems.size());
+        assertEquals(2, problems.stream().filter(problem -> problem.contains("requires itself")).count());
+    }
+
+    @Test
+    void startsAreKept() {
+        QuestProgress progress = QuestProgress.EMPTY.start("logs", 40).count(LOGS, Map.of("logs", 3));
+        assertEquals(40, progress.starts().get("logs"));
+        assertEquals(40, progress.claim(LOGS).starts().get("logs"));
+    }
+
     @Test
     void curlStartsAndEndsFlat() {
         Curl start = Curl.of(0, true, 144, 24);
@@ -85,6 +119,19 @@ class LibraryTest {
                 for (float shade : Curl.of(progress, forward, 144, 24).shade()) {
                     assertTrue(shade >= 0 && shade <= 1, "shade " + shade + " at " + progress);
                 }
+            }
+        }
+    }
+
+    @Test
+    void aHeldPageFollowsTheHand() {
+        for (float reach : new float[]{0.5F, 0.75F, 1}) {
+            float before = 0;
+            for (float x = 144 * reach; x > -144 * reach; x--) {
+                float progress = Curl.progressAt(x, reach, 144, 24);
+                assertTrue(progress >= before, "went back at " + x);
+                assertEquals(x, Curl.of(progress, true, 144, 24).x()[Math.round(24 * reach)], 1.5F);
+                before = progress;
             }
         }
     }

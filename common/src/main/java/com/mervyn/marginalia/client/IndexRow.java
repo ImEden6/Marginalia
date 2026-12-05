@@ -12,8 +12,6 @@ import java.util.List;
 public class IndexRow implements Block {
 
     private static final int TEXT_X = 18;
-    private static final Identifier BOX = Constants.id("book/box");
-    private static final Identifier TICK = Constants.id("book/tick");
     private static final Identifier REWARD = Constants.id("book/reward");
 
     private final List<FormattedCharSequence> title;
@@ -21,25 +19,31 @@ public class IndexRow implements Block {
     private final int tallyWidth;
     private final ItemStack icon;
     private final boolean done;
+    private final boolean locked;
     private final boolean reward;
     private final Runnable open;
+    private final Moments moments;
+    private final String quest;
 
-    private IndexRow(Font font, Component title, String tally, ItemStack icon, boolean done, boolean reward, Runnable open) {
+    private IndexRow(Font font, Moments moments, String quest, Component title, String tally, ItemStack icon, boolean done, boolean locked, boolean reward, Runnable open) {
         this.title = font.split(title, Page.TEXT_WIDTH - TEXT_X - (tally.isEmpty() ? 0 : font.width(tally) + 2) - (reward ? 11 : 0));
         this.tally = Component.literal(tally).getVisualOrderText();
         this.tallyWidth = font.width(tally);
         this.icon = icon;
         this.done = done;
+        this.locked = locked;
         this.reward = reward;
         this.open = open;
+        this.moments = moments;
+        this.quest = quest;
     }
 
     public static IndexRow chapter(Font font, Component title, ItemStack icon, int done, int total, Runnable open) {
-        return new IndexRow(font, title.copy().withStyle(style -> style.withBold(true)), total == 0 ? "" : done + "/" + total, icon, false, false, open);
+        return new IndexRow(font, null, "", title.copy().withStyle(style -> style.withBold(true)), total == 0 ? "" : done + "/" + total, icon, false, false, false, open);
     }
 
-    public static IndexRow quest(Font font, Component title, boolean done, boolean reward, Runnable open) {
-        return new IndexRow(font, title, "", ItemStack.EMPTY, done, reward, open);
+    public static IndexRow quest(Font font, Moments moments, String quest, Component title, boolean done, boolean locked, boolean reward, Runnable open) {
+        return new IndexRow(font, moments, quest, title, "", ItemStack.EMPTY, done, locked, reward, open);
     }
 
     private boolean isChapter() {
@@ -63,13 +67,11 @@ public class IndexRow implements Block {
         if (isChapter()) {
             canvas.item(icon, 0, 0);
         } else {
-            canvas.sprite(BOX, 6, 1, 9, 9);
-            if (done) {
-                canvas.sprite(TICK, 6, -2, 12, 12);
-            }
+            Marks.box(canvas, 5, 0);
+            Marks.tick(canvas, 5, 0, moments.tick(quest, done));
         }
         for (int i = 0; i < title.size(); i++) {
-            canvas.text(title.get(i), TEXT_X, textY + i * TextBlock.LINE_HEIGHT, hovered ? Ink.LINK : done ? Ink.FADED : Ink.DARK);
+            canvas.text(title.get(i), TEXT_X, textY + i * TextBlock.LINE_HEIGHT, hovered ? Ink.LINK : done ? Ink.FADED : locked ? Ink.FAINT : Ink.DARK);
         }
         canvas.text(tally, Page.TEXT_WIDTH - tallyWidth, textY, Ink.FADED);
         if (reward) {

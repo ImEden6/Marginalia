@@ -1,10 +1,13 @@
 package com.mervyn.marginalia.core;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 public record Library(Map<String, Book> books, Map<String, Chapter> chapters) {
 
@@ -20,6 +23,64 @@ public record Library(Map<String, Book> books, Map<String, Chapter> chapters) {
         return chapter == null ? null : chapter.quests().get(id.substring(hash + 1));
     }
 
+    public List<String> questIds() {
+        return chapters.entrySet().stream()
+                .flatMap(chapter -> chapter.getValue().quests().keySet().stream().map(quest -> questId(chapter.getKey(), quest)))
+                .toList();
+    }
+
+    public PageRef pageOf(String quest) {
+        int hash = quest.indexOf('#');
+        String chapter = quest.substring(0, hash);
+        return chapters.get(chapter).spreads().stream()
+                .filter(spread -> spread.shows(quest.substring(hash + 1)))
+                .findFirst()
+                .map(spread -> new PageRef(chapter, spread.id()))
+                .orElse(new PageRef(chapter, ""));
+    }
+
+    public static String noteKey(PageRef page, String note) {
+        return page.chapter() + "#" + page.spread() + "/" + note;
+    }
+
+    public Widget.Note printed(String key) {
+        int hash = key.indexOf('#');
+        int slash = key.lastIndexOf('/');
+        Chapter chapter = hash < 0 || slash < hash ? null : chapters.get(key.substring(0, hash));
+        return chapter == null ? null : chapter.spreads().stream()
+                .filter(spread -> spread.id().equals(key.substring(hash + 1, slash)))
+                .flatMap(Spread::notes)
+                .filter(note -> note.id().equals(key.substring(slash + 1)))
+                .findFirst().orElse(null);
+    }
+
+    public List<String> requires(String id) {
+        Quest quest = quest(id);
+        String chapter = id.substring(0, id.indexOf('#') + 1);
+        return quest == null ? List.of() : quest.requires().stream()
+                .map(required -> required.contains("#") ? required : chapter + required)
+                .toList();
+    }
+
+    public boolean unlocked(String id, Function<String, QuestProgress> progress) {
+        return requires(id).stream().allMatch(required -> progress.apply(required).complete());
+    }
+
+    private boolean needsItself(String id) {
+        Deque<String> open = new ArrayDeque<>(requires(id));
+        Set<String> seen = new HashSet<>();
+        while (!open.isEmpty()) {
+            String next = open.pop();
+            if (next.equals(id)) {
+                return true;
+            }
+            if (seen.add(next)) {
+                open.addAll(requires(next));
+            }
+        }
+        return false;
+    }
+
     public List<String> problems() {
         List<String> problems = new ArrayList<>();
         books.forEach((id, book) -> book.chapters().stream()
@@ -33,6 +94,18 @@ public record Library(Map<String, Book> books, Map<String, Chapter> chapters) {
                     problems.add(where + ": this id is used twice");
                 }
                 spread.widgets().forEach(widget -> check(widget, id, where, problems));
+                Set<String> notes = new HashSet<>();
+                spread.notes().filter(note -> !notes.add(note.id()))
+                        .forEach(note -> problems.add(where + ": two notes are called " + note.id()));
+            }
+            for (String name : chapter.quests().keySet()) {
+                String quest = questId(id, name);
+                requires(quest).stream()
+                        .filter(required -> quest(required) == null)
+                        .forEach(required -> problems.add("quest " + quest + " requires " + required + ", which does not exist"));
+                if (needsItself(quest)) {
+                    problems.add("quest " + quest + " can never unlock, because it requires itself further down the line");
+                }
             }
         });
         return problems;
@@ -42,6 +115,10 @@ public record Library(Map<String, Book> books, Map<String, Chapter> chapters) {
         switch (widget) {
             case Widget.QuestEntry entry when !chapters.get(chapter).quests().containsKey(entry.quest()) ->
                     problems.add(where + ": there is no quest named " + entry.quest());
+            case Widget.Note note when note.text().isEmpty() && note.picture().isEmpty() ->
+                    problems.add(where + ": note " + note.id() + " has no text and no picture");
+            case Widget.Note note when !Note.COLOURS.contains(note.colour()) ->
+                    problems.add(where + ": note " + note.id() + " can't be " + note.colour() + ", only " + String.join(", ", Note.COLOURS));
             case Widget.Text(Line line) when !line.translate() -> Markup.parse(line.text()).stream()
                     .filter(run -> !run.link().isEmpty() && !exists(PageRef.parse(run.link(), chapter)))
                     .forEach(run -> problems.add(where + ": the link to " + run.link() + " goes nowhere"));

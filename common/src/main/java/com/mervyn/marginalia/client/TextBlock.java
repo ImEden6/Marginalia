@@ -5,6 +5,7 @@ import com.mervyn.marginalia.core.Markup;
 import net.minecraft.client.gui.Font;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
@@ -62,6 +63,13 @@ public class TextBlock implements Block {
             text.append(Component.literal(run.text()).withStyle(style));
         }
         return text;
+    }
+
+    public static FormattedCharSequence shortened(Font font, Component text, int width) {
+        if (font.width(text) <= width) {
+            return text.getVisualOrderText();
+        }
+        return Language.getInstance().getVisualOrder(FormattedText.composite(font.substrByWidth(text, width - font.width("...")), Component.literal("...")));
     }
 
     private void findLinks(int line) {

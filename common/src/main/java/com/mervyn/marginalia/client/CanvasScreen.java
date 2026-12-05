@@ -3,9 +3,7 @@ package com.mervyn.marginalia.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 
 public abstract class CanvasScreen extends Screen {
 
@@ -21,11 +19,11 @@ public abstract class CanvasScreen extends Screen {
         draw(new PageCanvas(graphics, font, mouseX, mouseY), mouseX, mouseY);
     }
 
-    protected void show() {
-        Minecraft.getInstance().setScreen(this);
+    protected static Screen current() {
+        return Minecraft.getInstance().screen;
     }
 
-    protected void playPageTurn() {
-        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.BOOK_PAGE_TURN, 0.9F + (float) Math.random() * 0.2F));
+    protected void show() {
+        Minecraft.getInstance().setScreen(this);
     }
 }
