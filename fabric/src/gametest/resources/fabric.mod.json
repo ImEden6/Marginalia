@@ -9,6 +9,7 @@
             "com.mervyn.marginalia.gametest.BookScreenTest",
             "com.mervyn.marginalia.gametest.QuestTypesTest",
             "com.mervyn.marginalia.gametest.NotesTest",
+            "com.mervyn.marginalia.gametest.TeamsTest",
             "com.mervyn.marginalia.gametest.FeelTest",
             "com.mervyn.marginalia.gametest.DedicatedServerTest"
         ]

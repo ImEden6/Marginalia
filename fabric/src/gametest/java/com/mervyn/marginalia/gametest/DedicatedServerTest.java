@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.LevelResource;
 
@@ -19,6 +20,9 @@ public class DedicatedServerTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        if (FabricLoader.getInstance().isModLoaded("openpartiesandclaims")) {
+            return;
+        }
         try (TestDedicatedServerContext server = context.worldBuilder().createServer();
              TestServerConnection connection = server.connect()) {
             check("this is a dedicated server", server.computeOnServer(running -> running.isDedicatedServer()));

@@ -42,6 +42,20 @@ fabricApi {
 
 sourceSets.gametest.resources.srcDir rootProject.file('sample')
 
+configurations {
+    gametestCompileOnly.extendsFrom compileOnly
+}
+
+dependencies {
+    if (findProperty('teams') == 'ftb') {
+        gametestRuntimeOnly("dev.ftb.mods:ftb-teams-fabric:${ftb_teams_version}") { transitive = false }
+        gametestRuntimeOnly("dev.ftb.mods:ftb-library-fabric:26.1.2.11") { transitive = false }
+    } else if (findProperty('teams') == 'opac') {
+        gametestRuntimeOnly("maven.modrinth:open-parties-and-claims:fabric-${minecraft_version}-${opac_version}") { transitive = false }
+        gametestRuntimeOnly('maven.modrinth:forge-config-api-port:jUe0ucoE') { transitive = false }
+    }
+}
+
 def loaderAttribute = Attribute.of('io.github.mcgradleconventions.loader', String)
 ['apiElements', 'runtimeElements', 'sourcesElements', 'includeInternal', 'modCompileClasspath'].each { variant ->
     configurations.named("$variant") {

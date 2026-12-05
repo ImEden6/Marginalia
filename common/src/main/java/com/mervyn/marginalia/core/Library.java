@@ -29,6 +29,13 @@ public record Library(Map<String, Book> books, Map<String, Chapter> chapters) {
                 .toList();
     }
 
+    public Book bookWith(String chapter) {
+        return books.entrySet().stream()
+                .filter(book -> book.getValue().chapters().contains(chapter))
+                .min(Map.Entry.comparingByKey())
+                .map(Map.Entry::getValue).orElse(null);
+    }
+
     public PageRef pageOf(String quest) {
         int hash = quest.indexOf('#');
         String chapter = quest.substring(0, hash);
@@ -87,6 +94,10 @@ public record Library(Map<String, Book> books, Map<String, Chapter> chapters) {
                 .filter(chapter -> !chapters.containsKey(chapter))
                 .forEach(chapter -> problems.add("book " + id + " lists chapter " + chapter + ", which is missing or broken")));
         chapters.forEach((id, chapter) -> {
+            if (books.values().stream().filter(book -> book.chapters().contains(id))
+                    .map(book -> List.of(book.teamProgress(), book.teamRewards())).distinct().count() > 1) {
+                problems.add("chapter " + id + " is in books that share progress or rewards differently, so only the first book's settings count");
+            }
             Set<String> seen = new HashSet<>();
             for (Spread spread : chapter.spreads()) {
                 String where = "chapter " + id + ", spread " + spread.id();

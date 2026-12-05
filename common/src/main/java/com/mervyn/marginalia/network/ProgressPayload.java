@@ -10,6 +10,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 public record ProgressPayload(Map<String, QuestProgress> quests, boolean everything) implements CustomPacketPayload {
 
@@ -19,7 +20,7 @@ public record ProgressPayload(Map<String, QuestProgress> quests, boolean everyth
             ByteBufCodecs.map(HashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.VAR_INT), QuestProgress::counts,
             ByteBufCodecs.BOOL, QuestProgress::complete,
             ByteBufCodecs.collection(HashSet::new, ByteBufCodecs.STRING_UTF8), progress -> new HashSet<>(progress.claimed()),
-            (counts, complete, claimed) -> new QuestProgress(counts, Map.of(), complete, claimed));
+            (counts, complete, claimed) -> new QuestProgress(counts, Map.of(), complete, claimed, Set.of()));
 
     public static final StreamCodec<ByteBuf, ProgressPayload> CODEC = StreamCodec.composite(
             ByteBufCodecs.map(HashMap::new, ByteBufCodecs.STRING_UTF8, PROGRESS), ProgressPayload::quests,

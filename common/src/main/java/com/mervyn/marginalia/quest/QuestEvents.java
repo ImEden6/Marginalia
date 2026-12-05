@@ -1,10 +1,12 @@
 package com.mervyn.marginalia.quest;
 
+import com.mervyn.marginalia.core.Book;
 import com.mervyn.marginalia.core.Library;
 import com.mervyn.marginalia.core.Objective;
 import com.mervyn.marginalia.core.Quest;
 import com.mervyn.marginalia.core.QuestProgress;
 import com.mervyn.marginalia.core.Reward;
+import com.mervyn.marginalia.core.Teamwork;
 import com.mervyn.marginalia.data.BookFiles;
 import com.mervyn.marginalia.item.JournalItem;
 import com.mervyn.marginalia.item.JournalNotes;
@@ -14,6 +16,8 @@ import com.mervyn.marginalia.network.ClaimPayload;
 import com.mervyn.marginalia.network.ClickPayload;
 import com.mervyn.marginalia.network.ProgressPayload;
 import com.mervyn.marginalia.platform.Services;
+import com.mervyn.marginalia.team.ServerConfig;
+import com.mervyn.marginalia.team.Teams;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -21,18 +25,30 @@ import net.minecraft.server.level.ServerPlayer;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.OptionalInt;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public class QuestEvents {
 
     private static final int CHECK_INTERVAL = 20;
+    private static final Map<UUID, Map<String, QuestProgress>> SHOWN = new HashMap<>();
+
+    private interface QuestVisitor {
+
+        void visit(String id, Quest quest, Set<UUID> sharers);
+    }
 
     public static void sync(ServerPlayer player) {
         BookFiles.Loaded loaded = BookFiles.loaded();
         Services.NETWORK.toPlayer(player, new BooksPayload(loaded.books(), loaded.chapters().size()));
         loaded.chapters().forEach((id, json) -> Services.NETWORK.toPlayer(player, new ChapterPayload(id, json)));
         MinecraftServer server = player.level().getServer();
-        Services.NETWORK.toPlayer(player, new ProgressPayload(QuestSavedData.of(server).all(player.getUUID()), true));
+        SHOWN.put(player.getUUID(), seen(player));
+        Services.NETWORK.toPlayer(player, new ProgressPayload(SHOWN.get(player.getUUID()), true));
         if (!loaded.problems().isEmpty() && server.getPlayerList().isOp(player.nameAndId())) {
             player.sendSystemMessage(Component.translatable("marginalia.problems", loaded.problems().size(), loaded.problems().getFirst())
                     .withStyle(ChatFormatting.RED));
@@ -44,8 +60,11 @@ public class QuestEvents {
             server.getPlayerList().getPlayers().forEach(player -> {
                 JournalNotes.giveBack(player);
                 giveNewBooks(player);
-                check(player);
+                noticeTeam(player);
+                measure(player);
             });
+            server.getPlayerList().getPlayers().forEach(QuestEvents::finishQuests);
+            server.getPlayerList().getPlayers().forEach(QuestEvents::refresh);
         }
     }
 
@@ -62,12 +81,38 @@ public class QuestEvents {
         return BookFiles.loaded().library().unlocked(quest, required -> data.get(player.getUUID(), required));
     }
 
-    private static void check(ServerPlayer player) {
-        QuestSavedData data = QuestSavedData.of(player.level().getServer());
-        Map<String, QuestProgress> changes = new HashMap<>();
+    private static void forEachQuest(ServerPlayer player, QuestVisitor visitor) {
         Library library = BookFiles.loaded().library();
-        library.chapters().forEach((chapter, content) -> content.quests().forEach((name, quest) -> {
-            String id = Library.questId(chapter, name);
+        Set<UUID> alone = Set.of(player.getUUID());
+        Set<UUID> team = Teams.of(player.level().getServer(), player.getUUID()).map(Teams.Team::members).orElse(alone);
+        library.chapters().forEach((chapter, content) -> {
+            Book book = library.bookWith(chapter);
+            Set<UUID> sharers = book != null && ServerConfig.sharesProgress(book) ? team : alone;
+            content.quests().forEach((name, quest) -> visitor.visit(Library.questId(chapter, name), quest, sharers));
+        });
+    }
+
+    private static void noticeTeam(ServerPlayer player) {
+        QuestSavedData data = QuestSavedData.of(player.level().getServer());
+        Teams.Team team = Teams.of(player.level().getServer(), player.getUUID()).orElse(null);
+        UUID id = team == null ? null : team.id();
+        if (Objects.equals(id, data.team(player.getUUID()))) {
+            return;
+        }
+        if (team != null) {
+            Set<UUID> before = team.members().stream().filter(member -> id.equals(data.team(member))).collect(Collectors.toSet());
+            forEachQuest(player, (quest, content, sharers) -> {
+                if (sharers.size() > 1) {
+                    new Teamwork(data).join(player.getUUID(), before, quest, content);
+                }
+            });
+        }
+        data.setTeam(player.getUUID(), id);
+    }
+
+    public static void measure(ServerPlayer player) {
+        QuestSavedData data = QuestSavedData.of(player.level().getServer());
+        forEachQuest(player, (id, quest, sharers) -> {
             QuestProgress before = data.get(player.getUUID(), id);
             if (before.complete() || !isUnlocked(player, data, id)) {
                 return;
@@ -83,12 +128,27 @@ public class QuestEvents {
             Map<String, Integer> counts = new HashMap<>();
             quest.objectives().forEach((key, objective) -> counts.put(key, ((TrackedObjective) objective).measure(player, starts.getOrDefault(key, 0), before.count(key))));
             counts.values().removeIf(count -> count == 0);
-            QuestProgress after = started.count(quest, counts);
+            QuestProgress after = started.count(counts);
             if (!after.equals(before)) {
-                changes.put(id, after);
+                data.put(player.getUUID(), id, after);
             }
-        }));
-        save(player, data, changes);
+        });
+    }
+
+    private static void finishQuests(ServerPlayer player) {
+        QuestSavedData data = QuestSavedData.of(player.level().getServer());
+        forEachQuest(player, (id, quest, sharers) -> {
+            if (!data.get(player.getUUID(), id).complete() && isUnlocked(player, data, id)) {
+                new Teamwork(data).finishIfDone(sharers, id, quest);
+            }
+        });
+    }
+
+    private static Set<UUID> sharers(ServerPlayer player, String id) {
+        Book book = BookFiles.loaded().library().bookWith(id.substring(0, id.indexOf('#')));
+        return book != null && ServerConfig.sharesProgress(book)
+                ? Teams.of(player.level().getServer(), player.getUUID()).map(Teams.Team::members).orElse(Set.of(player.getUUID()))
+                : Set.of(player.getUUID());
     }
 
     public static void click(ServerPlayer player, ClickPayload payload) {
@@ -101,9 +161,15 @@ public class QuestEvents {
         if (before.complete() || !isUnlocked(player, data, payload.quest())) {
             return;
         }
+        Set<UUID> sharers = sharers(player, payload.quest());
+        Teamwork teamwork = new Teamwork(data);
+        int soFar = teamwork.seenBy(player.getUUID(), sharers, payload.quest(), quest).count(payload.objective());
         Map<String, Integer> counts = new HashMap<>(before.counts());
-        counts.put(payload.objective(), objective.click(player, before.count(payload.objective())));
-        save(player, data, Map.of(payload.quest(), before.count(quest, counts)));
+        counts.merge(payload.objective(), objective.click(player, soFar) - soFar, Integer::sum);
+        data.put(player.getUUID(), payload.quest(), before.count(counts));
+        online(player.level().getServer(), sharers).forEach(QuestEvents::measure);
+        teamwork.finishIfDone(sharers, payload.quest(), quest);
+        refresh(player.level().getServer(), sharers);
     }
 
     public static void claim(ServerPlayer player, ClaimPayload payload) {
@@ -113,27 +179,56 @@ public class QuestEvents {
         if (quest == null || !before.canClaim(quest) || !JournalItem.isCarriedBy(player)) {
             return;
         }
-        save(player, data, Map.of(payload.quest(), before.claim(quest)));
+        Book book = BookFiles.loaded().library().bookWith(payload.quest().substring(0, payload.quest().indexOf('#')));
+        new Teamwork(data).claim(player.getUUID(), payload.quest(), quest, book != null && ServerConfig.sharesRewards(book));
         for (Map.Entry<String, Reward> reward : quest.rewards().entrySet()) {
             if (!before.claimed().contains(reward.getKey())) {
                 ((GivenReward) reward.getValue()).give(player);
             }
         }
+        refresh(player);
+        refresh(player.level().getServer(), before.together());
     }
 
     public static void finish(ServerPlayer player, String id) {
         QuestSavedData data = QuestSavedData.of(player.level().getServer());
-        save(player, data, Map.of(id, data.get(player.getUUID(), id).finish(BookFiles.loaded().library().quest(id))));
+        data.put(player.getUUID(), id, data.get(player.getUUID(), id).finish(BookFiles.loaded().library().quest(id), Set.of()));
+        refresh(player);
     }
 
     public static void forget(ServerPlayer player, String id) {
         QuestSavedData.of(player.level().getServer()).forget(player.getUUID(), id);
-        Services.NETWORK.toPlayer(player, new ProgressPayload(Map.of(id, QuestProgress.EMPTY), false));
+        refresh(player);
     }
 
-    private static void save(ServerPlayer player, QuestSavedData data, Map<String, QuestProgress> changes) {
+    private static Map<String, QuestProgress> seen(ServerPlayer player) {
+        Teamwork teamwork = new Teamwork(QuestSavedData.of(player.level().getServer()));
+        Map<String, QuestProgress> seen = new HashMap<>();
+        forEachQuest(player, (id, quest, sharers) -> {
+            QuestProgress progress = teamwork.seenBy(player.getUUID(), sharers, id, quest);
+            seen.put(id, new QuestProgress(progress.counts(), Map.of(), progress.complete(), progress.claimed(), Set.of()));
+        });
+        seen.values().removeIf(QuestProgress.EMPTY::equals);
+        return seen;
+    }
+
+    private static Stream<ServerPlayer> online(MinecraftServer server, Set<UUID> players) {
+        return players.stream().map(server.getPlayerList()::getPlayer).filter(Objects::nonNull);
+    }
+
+    private static void refresh(MinecraftServer server, Set<UUID> players) {
+        online(server, players).forEach(QuestEvents::refresh);
+    }
+
+    private static void refresh(ServerPlayer player) {
+        Map<String, QuestProgress> now = seen(player);
+        Map<String, QuestProgress> before = SHOWN.put(player.getUUID(), now);
+        Map<String, QuestProgress> changes = new HashMap<>(now);
+        if (before != null) {
+            before.keySet().forEach(id -> changes.putIfAbsent(id, QuestProgress.EMPTY));
+            changes.entrySet().removeIf(entry -> entry.getValue().equals(before.getOrDefault(entry.getKey(), QuestProgress.EMPTY)));
+        }
         if (!changes.isEmpty()) {
-            changes.forEach((quest, progress) -> data.put(player.getUUID(), quest, progress));
             Services.NETWORK.toPlayer(player, new ProgressPayload(changes, false));
         }
     }

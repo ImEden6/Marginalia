@@ -104,12 +104,20 @@ public class BookCodecs {
             PAGE.optionalFieldOf("right", List.of()).forGetter(Spread::right)
     ).apply(instance, Spread::new));
 
+    private static final Codec<Boolean> SHARED = Codec.STRING.comapFlatMap(who -> switch (who) {
+        case "team" -> DataResult.success(true);
+        case "player" -> DataResult.success(false);
+        default -> DataResult.error(() -> "expected team or player, not " + who);
+    }, shared -> shared ? "team" : "player");
+
     private static final Codec<Book> BOOK = RecordCodecBuilder.create(instance -> instance.group(
             LINE.fieldOf("title").forGetter(Book::title),
             ID.listOf().fieldOf("chapters").forGetter(Book::chapters),
             Codec.BOOL.optionalFieldOf("give_on_first_join", false).forGetter(Book::giveOnFirstJoin),
             Codec.BOOL.optionalFieldOf("keep_on_death", false).forGetter(Book::keepOnDeath),
-            Codec.BOOL.optionalFieldOf("quick_open", false).forGetter(Book::quickOpen)
+            Codec.BOOL.optionalFieldOf("quick_open", false).forGetter(Book::quickOpen),
+            SHARED.optionalFieldOf("progress", true).forGetter(Book::teamProgress),
+            SHARED.optionalFieldOf("rewards", false).forGetter(Book::teamRewards)
     ).apply(instance, Book::new));
 
     private static final Codec<Chapter> CHAPTER = RecordCodecBuilder.create(instance -> instance.group(

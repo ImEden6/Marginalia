@@ -3,6 +3,8 @@ plugins {
     id 'maven-publish'
 }
 
+def loader = project.name == 'fabric' ? 'fabric' : 'neoforge'
+
 base {
     archivesName = "${mod_id}-${project.name}-${minecraft_version}"
 }
@@ -18,6 +20,33 @@ repositories {
         name = 'BlameJared'
         url = 'https://maven.blamejared.com'
     }
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'FTB'
+                url = 'https://maven.ftb.dev/releases'
+            }
+        }
+        filter {
+            includeGroup 'dev.ftb.mods'
+        }
+    }
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Modrinth'
+                url = 'https://api.modrinth.com/maven'
+            }
+        }
+        filter {
+            includeGroup 'maven.modrinth'
+        }
+    }
+}
+
+dependencies {
+    compileOnly("dev.ftb.mods:ftb-teams-${loader}:${ftb_teams_version}") { transitive = false }
+    compileOnly("maven.modrinth:open-parties-and-claims:${loader}-${minecraft_version}-${opac_version}") { transitive = false }
 }
 
 sourcesJar {

@@ -23,7 +23,7 @@ class LibraryTest {
 
     private static Library library(Spread... spreads) {
         return new Library(
-                Map.of("a:book", new Book(Line.EMPTY, List.of("a:one"), false, false, false)),
+                Map.of("a:book", new Book(Line.EMPTY, List.of("a:one"), false, false, false, true, false)),
                 Map.of("a:one", new Chapter(Line.EMPTY, "", "", Map.of("logs", LOGS), List.of(spreads))));
     }
 
@@ -45,7 +45,7 @@ class LibraryTest {
                 spread("x", new Widget.QuestEntry("stone")),
                 spread("x", new Widget.Text(new Line("[go](#nowhere)", false)))).problems();
         assertEquals(3, problems.size());
-        assertEquals(1, new Library(Map.of("b", new Book(Line.EMPTY, List.of("missing"), false, false, false)), Map.of()).problems().size());
+        assertEquals(1, new Library(Map.of("b", new Book(Line.EMPTY, List.of("missing"), false, false, false, true, false)), Map.of()).problems().size());
     }
 
     @Test
@@ -58,12 +58,12 @@ class LibraryTest {
 
     @Test
     void progressCompletesOnceAndClaimsOnce() {
-        QuestProgress seven = QuestProgress.EMPTY.count(LOGS, Map.of("logs", 7));
+        QuestProgress seven = QuestProgress.EMPTY.count(Map.of("logs", 7));
         assertFalse(seven.complete());
         assertFalse(seven.canClaim(LOGS));
-        QuestProgress eight = seven.count(LOGS, Map.of("logs", 8));
+        QuestProgress eight = seven.finish(LOGS, Set.of());
         assertTrue(eight.canClaim(LOGS));
-        assertTrue(eight.count(LOGS, Map.of()).complete());
+        assertTrue(eight.count(Map.of()).complete());
         QuestProgress claimed = eight.claim(LOGS);
         assertFalse(claimed.canClaim(LOGS));
         assertEquals(Set.of("axe"), claimed.claimed());
@@ -78,7 +78,7 @@ class LibraryTest {
         Library library = new Library(Map.of(), Map.of(
                 "a:one", new Chapter(Line.EMPTY, "", "", Map.of("logs", LOGS, "planks", needs("logs")), List.of()),
                 "a:two", new Chapter(Line.EMPTY, "", "", Map.of("house", needs("a:one#planks", "a:one#logs")), List.of())));
-        QuestProgress done = QuestProgress.EMPTY.finish(LOGS);
+        QuestProgress done = QuestProgress.EMPTY.finish(LOGS, Set.of());
         assertTrue(done.complete());
         assertTrue(library.unlocked("a:one#logs", id -> QuestProgress.EMPTY));
         assertFalse(library.unlocked("a:one#planks", id -> QuestProgress.EMPTY));
@@ -98,7 +98,7 @@ class LibraryTest {
 
     @Test
     void startsAreKept() {
-        QuestProgress progress = QuestProgress.EMPTY.start("logs", 40).count(LOGS, Map.of("logs", 3));
+        QuestProgress progress = QuestProgress.EMPTY.start("logs", 40).count(Map.of("logs", 3));
         assertEquals(40, progress.starts().get("logs"));
         assertEquals(40, progress.claim(LOGS).starts().get("logs"));
     }
