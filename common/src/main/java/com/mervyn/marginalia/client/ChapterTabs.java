@@ -20,7 +20,7 @@ public class ChapterTabs {
     private static final Identifier TAB_HOVERED = Constants.id("book/tab_chapter_hovered");
     private static final Identifier TAB_CURRENT = Constants.id("book/tab_chapter_current");
     private static final int SPACING = 21;
-    private static final int ROOM = 146;
+    private static final int ROOM = 105;
     private static final float ICON_SCALE = 0.75F;
     private static final List<String> USUAL_ORDER = List.of("green", "orange", "blue", "red", "purple", "cyan", "yellow", "brown");
 

@@ -126,6 +126,8 @@ public record Library(Map<String, Book> books, Map<String, Chapter> chapters) {
         switch (widget) {
             case Widget.QuestEntry entry when !chapters.get(chapter).quests().containsKey(entry.quest()) ->
                     problems.add(where + ": there is no quest named " + entry.quest());
+            case Widget.Image image when image.width() > Spot.TEXT_WIDTH ->
+                    problems.add(where + ": image " + image.texture() + " is " + image.width() + " wide, but a page only has room for " + Spot.TEXT_WIDTH);
             case Widget.Note note when note.text().isEmpty() && note.picture().isEmpty() ->
                     problems.add(where + ": note " + note.id() + " has no text and no picture");
             case Widget.Note note when !Note.COLOURS.contains(note.colour()) ->

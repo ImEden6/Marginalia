@@ -4,6 +4,7 @@ public record Spot(int x, int y) {
 
     public static final int PAGE_WIDTH = 144;
     public static final int PAGE_HEIGHT = 184;
+    public static final int TEXT_WIDTH = 116;
     public static final int OVERHANG = 10;
     private static final int EDGE = 4;
 

@@ -13,6 +13,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.util.List;
 import java.util.Optional;
@@ -21,7 +22,7 @@ import java.util.stream.StreamSupport;
 public record ItemObjective(ExtraCodecs.TagOrElementLocation item, int count, boolean consume, Optional<Line> label) implements TrackedObjective {
 
     private static final Codec<ExtraCodecs.TagOrElementLocation> ITEM = ExtraCodecs.TAG_OR_ELEMENT_ID.validate(item ->
-            item.tag() || BuiltInRegistries.ITEM.containsKey(item.id())
+            item.tag() || BuiltInRegistries.ITEM.getValue(item.id()) != Items.AIR
                     ? DataResult.success(item)
                     : DataResult.error(() -> "no item named " + item.id()));
 

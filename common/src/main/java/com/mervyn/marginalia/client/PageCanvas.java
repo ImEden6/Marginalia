@@ -13,6 +13,8 @@ import org.joml.Vector2f;
 
 public class PageCanvas {
 
+    private static final int TOOLTIP_WIDTH = 170;
+
     private final GuiGraphicsExtractor graphics;
     private final Font font;
     private final int mouseX;
@@ -76,7 +78,7 @@ public class PageCanvas {
     }
 
     public void tooltip(Component text) {
-        graphics.setTooltipForNextFrame(font, text, mouseX, mouseY);
+        graphics.setTooltipForNextFrame(font, font.split(text, TOOLTIP_WIDTH), mouseX, mouseY);
     }
 
     public void handCursor() {

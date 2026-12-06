@@ -419,16 +419,22 @@ public class BookScreen extends CanvasScreen {
             return true;
         }
         heldKey = event.key();
+        if (minecraft.options.keyInventory.matches(event)) {
+            onClose();
+            return true;
+        }
         switch (event.key()) {
-            case InputConstants.KEY_RIGHT, InputConstants.KEY_D, InputConstants.KEY_PAGEDOWN -> turner.next();
-            case InputConstants.KEY_LEFT, InputConstants.KEY_A, InputConstants.KEY_PAGEUP -> turner.previous();
+            case InputConstants.KEY_RIGHT, InputConstants.KEY_PAGEDOWN -> turner.next();
+            case InputConstants.KEY_LEFT, InputConstants.KEY_PAGEUP -> turner.previous();
             case InputConstants.KEY_HOME -> open(PageRef.INDEX);
             default -> {
-                if (minecraft.options.keyInventory.matches(event)) {
-                    onClose();
-                    return true;
+                if (minecraft.options.keyRight.matches(event)) {
+                    turner.next();
+                } else if (minecraft.options.keyLeft.matches(event)) {
+                    turner.previous();
+                } else {
+                    return super.keyPressed(event);
                 }
-                return super.keyPressed(event);
             }
         }
         return true;

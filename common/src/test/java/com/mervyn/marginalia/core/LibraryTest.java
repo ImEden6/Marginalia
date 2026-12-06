@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -46,6 +47,17 @@ class LibraryTest {
                 spread("x", new Widget.Text(new Line("[go](#nowhere)", false)))).problems();
         assertEquals(3, problems.size());
         assertEquals(1, new Library(Map.of("b", new Book(Line.EMPTY, List.of("missing"), false, false, false, true, false)), Map.of()).problems().size());
+    }
+
+    private static Widget.Image image(int width) {
+        return new Widget.Image("a:oak.png", Optional.empty(), Optional.empty(), true, width, 64, Optional.empty());
+    }
+
+    @Test
+    void reportsImagesWiderThanThePage() {
+        assertEquals(List.of(), library(spread("x", image(116))).problems());
+        assertEquals(List.of("chapter a:one, spread x: image a:oak.png is 117 wide, but a page only has room for 116"),
+                library(spread("x", image(117))).problems());
     }
 
     @Test

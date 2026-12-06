@@ -9,8 +9,8 @@ public class Page {
 
     public static final int WIDTH = Spot.PAGE_WIDTH;
     public static final int HEIGHT = Spot.PAGE_HEIGHT;
-    public static final int MARGIN = 14;
-    public static final int TEXT_WIDTH = WIDTH - 2 * MARGIN;
+    public static final int MARGIN = (WIDTH - Spot.TEXT_WIDTH) / 2;
+    public static final int TEXT_WIDTH = Spot.TEXT_WIDTH;
     private static final int TOP = 13;
     private static final int BOTTOM = HEIGHT - 20;
 

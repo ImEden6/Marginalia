@@ -30,6 +30,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 
 import java.util.List;
 import java.util.Map;
@@ -46,11 +47,15 @@ public class BookCodecs {
 
     private static final Codec<String> ID = Identifier.CODEC.xmap(Identifier::toString, Identifier::parse);
 
+    private static final Codec<String> ITEM_ID = ID.validate(id -> BuiltInRegistries.ITEM.getValue(Identifier.parse(id)) != Items.AIR
+            ? DataResult.success(id)
+            : DataResult.error(() -> "no item named " + id));
+
     private static final Codec<String> DYE = DyeColor.CODEC.xmap(DyeColor::getSerializedName, name -> DyeColor.byName(name, null));
 
     private static final Codec<Widget.Picture> PICTURE = RecordCodecBuilder.create(instance -> instance.group(
             ID.fieldOf("texture").forGetter(Widget.Picture::texture),
-            ExtraCodecs.POSITIVE_INT.fieldOf("width").forGetter(Widget.Picture::width),
+            Codec.intRange(1, 118).fieldOf("width").forGetter(Widget.Picture::width),
             ExtraCodecs.POSITIVE_INT.fieldOf("height").forGetter(Widget.Picture::height)
     ).apply(instance, Widget.Picture::new));
 
@@ -122,7 +127,7 @@ public class BookCodecs {
 
     private static final Codec<Chapter> CHAPTER = RecordCodecBuilder.create(instance -> instance.group(
             LINE.fieldOf("title").forGetter(Chapter::title),
-            ID.optionalFieldOf("icon", "minecraft:paper").forGetter(Chapter::icon),
+            ITEM_ID.optionalFieldOf("icon", "minecraft:paper").forGetter(Chapter::icon),
             DYE.optionalFieldOf("tab_colour", "").forGetter(Chapter::tabColour),
             Codec.unboundedMap(Codec.STRING, QUEST).optionalFieldOf("quests", Map.of()).forGetter(Chapter::quests),
             SPREAD.listOf().fieldOf("spreads").forGetter(Chapter::spreads)

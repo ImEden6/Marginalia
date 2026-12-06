@@ -41,7 +41,11 @@ public class QuestBlock implements Block {
     private static final int SEAL_X = 11;
     private static final int SEAL_Y = 8;
     private static final int SEAL_SIZE = 13;
+    private static final int REWARD_X = POCKET_WIDTH + 5;
     private static final int REWARD_Y = 7;
+    private static final int REWARD_SIZE = 16;
+    private static final int REWARD_SPACING = 18;
+    private static final int REWARDS_ACROSS = (Page.TEXT_WIDTH - REWARD_X - REWARD_SIZE) / REWARD_SPACING + 1;
     private static final int HALF_CRACKED = 40;
     private static final int FALLING = 160;
     private static final int POCKET_OPENS = 60;
@@ -138,7 +142,7 @@ public class QuestBlock implements Block {
 
     @Override
     public int height() {
-        int unlocked = rewards.isEmpty() ? pocketY - GAP : pocketY + POCKET_HEIGHT;
+        int unlocked = rewards.isEmpty() ? pocketY - GAP : Math.max(pocketY + POCKET_HEIGHT, rewardY(rewards.size() - 1) + REWARD_SIZE);
         return Math.max(unlocked, missing().stream().mapToInt(missing -> missing.y + missing.lines.size() * TextBlock.LINE_HEIGHT).max().orElse(0));
     }
 
@@ -232,29 +236,38 @@ public class QuestBlock implements Block {
         canvas.pop();
     }
 
+    private static int rewardX(int index) {
+        return REWARD_X + index % REWARDS_ACROSS * REWARD_SPACING;
+    }
+
+    private int rewardY(int index) {
+        return pocketY + REWARD_Y + index / REWARDS_ACROSS * REWARD_SPACING;
+    }
+
     private void drawReward(PageCanvas canvas, int index, long flown, int mouseX, int mouseY) {
-        int x = POCKET_WIDTH + 5 + index * 18;
-        int y = pocketY + REWARD_Y;
+        int x = rewardX(index);
+        int y = rewardY(index);
         GivenReward reward = rewards.get(index);
         ItemStack picture = reward.picture();
         canvas.item(picture, x, y);
         if (flown < FLIGHT) {
-            canvas.sprite(VEIL, x, y, 16, 16);
+            canvas.sprite(VEIL, x, y, REWARD_SIZE, REWARD_SIZE);
         } else {
             canvas.count(picture, x, y);
         }
         if (flown >= 0 && flown < FLIGHT) {
             float eased = 1 - (float) Math.pow(1 - (float) flown / FLIGHT, 3);
-            int start = POCKET_WIDTH / 2 - 8;
+            int startX = (POCKET_WIDTH - REWARD_SIZE) / 2;
+            int startY = pocketY + REWARD_Y;
             canvas.push();
-            canvas.move(start + (x - start) * eased, y - 10 * (float) Math.sin(Math.PI * eased));
+            canvas.move(startX + (x - startX) * eased, startY + (y - startY) * eased - 10 * (float) Math.sin(Math.PI * eased));
             canvas.item(picture, 0, 0);
             canvas.pop();
         }
         if (moments.brokePast(id, POCKET_OPENS + FLIGHT + (long) index * BETWEEN_REWARDS)) {
             BookSounds.rewardLands(index);
         }
-        if (isOver(mouseX, mouseY, x, y, 16, 16)) {
+        if (isOver(mouseX, mouseY, x, y, REWARD_SIZE, REWARD_SIZE)) {
             reward.describe().ifPresentOrElse(canvas::tooltip, () -> canvas.tooltip(picture));
         }
     }
