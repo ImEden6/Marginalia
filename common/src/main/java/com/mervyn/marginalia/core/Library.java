@@ -29,6 +29,13 @@ public record Library(Map<String, Book> books, Map<String, Chapter> chapters) {
                 .toList();
     }
 
+    public int percentDone(Book book, Function<String, QuestProgress> progress) {
+        List<String> quests = book.chapters().stream().filter(chapters::containsKey)
+                .flatMap(chapter -> chapters.get(chapter).quests().keySet().stream().map(quest -> questId(chapter, quest)))
+                .toList();
+        return quests.isEmpty() ? 0 : (int) (100 * quests.stream().filter(quest -> progress.apply(quest).complete()).count() / quests.size());
+    }
+
     public Book bookOf(String quest) {
         return bookWith(quest.substring(0, quest.indexOf('#')));
     }

@@ -49,6 +49,17 @@ class LibraryTest {
         assertEquals(1, new Library(Map.of("b", new Book(Line.EMPTY, List.of("missing"), false, false, false, true, false)), Map.of()).problems().size());
     }
 
+    @Test
+    void countsHowMuchOfABookIsDone() {
+        Library library = new Library(Map.of(), Map.of("a:one", new Chapter(Line.EMPTY, "", "", Map.of("logs", LOGS, "stone", LOGS, "iron", LOGS), List.of())));
+        Book book = new Book(Line.EMPTY, List.of("a:one", "a:gone"), false, false, false, true, false);
+        QuestProgress finished = QuestProgress.EMPTY.finish(LOGS, Set.of());
+        assertEquals(0, library.percentDone(book, quest -> QuestProgress.EMPTY));
+        assertEquals(33, library.percentDone(book, quest -> quest.equals("a:one#logs") ? finished : QuestProgress.EMPTY));
+        assertEquals(100, library.percentDone(book, quest -> finished));
+        assertEquals(0, library.percentDone(new Book(Line.EMPTY, List.of(), false, false, false, true, false), quest -> finished));
+    }
+
     private static Widget.Image image(int width) {
         return new Widget.Image("a:oak.png", Optional.empty(), Optional.empty(), true, width, 64, Optional.empty());
     }
