@@ -64,7 +64,10 @@ public class QuestEvents {
                 measure(player);
             });
             server.getPlayerList().getPlayers().forEach(QuestEvents::finishQuests);
-            server.getPlayerList().getPlayers().forEach(QuestEvents::refresh);
+            server.getPlayerList().getPlayers().forEach(player -> {
+                refresh(player);
+                JournalNotes.wear(player, quest -> SHOWN.get(player.getUUID()).getOrDefault(quest, QuestProgress.EMPTY));
+            });
         }
     }
 

@@ -1,0 +1,483 @@
+{
+  "parent": "marginalia:item/journal_held",
+  "textures": {
+    "journal": "marginalia:item/journal_used"
+  },
+  "display": {
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        -2.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    }
+  },
+  "elements": [
+    {
+      "from": [
+        4,
+        0.5,
+        10
+      ],
+      "to": [
+        13,
+        15.5,
+        11
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            0.5,
+            0.0,
+            5.0,
+            7.5
+          ],
+          "texture": "#journal"
+        },
+        "north": {
+          "uv": [
+            15.5,
+            0.0,
+            16.0,
+            0.5
+          ],
+          "texture": "#journal"
+        },
+        "west": {
+          "uv": [
+            15.5,
+            0.0,
+            16.0,
+            0.5
+          ],
+          "texture": "#journal"
+        },
+        "up": {
+          "uv": [
+            0.5,
+            7.5,
+            5.0,
+            8.0
+          ],
+          "texture": "#journal"
+        },
+        "down": {
+          "uv": [
+            0.5,
+            7.5,
+            5.0,
+            8.0
+          ],
+          "texture": "#journal"
+        },
+        "east": {
+          "uv": [
+            15.0,
+            0.0,
+            15.5,
+            7.5
+          ],
+          "texture": "#journal"
+        }
+      }
+    },
+    {
+      "from": [
+        13,
+        2,
+        10
+      ],
+      "to": [
+        14,
+        14.5,
+        11
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            5.0,
+            0.5,
+            5.5,
+            6.75
+          ],
+          "texture": "#journal"
+        },
+        "north": {
+          "uv": [
+            15.5,
+            0.0,
+            16.0,
+            0.5
+          ],
+          "texture": "#journal"
+        },
+        "west": {
+          "uv": [
+            15.5,
+            0.0,
+            16.0,
+            0.5
+          ],
+          "texture": "#journal"
+        },
+        "up": {
+          "uv": [
+            5.0,
+            7.5,
+            5.5,
+            8.0
+          ],
+          "texture": "#journal"
+        },
+        "down": {
+          "uv": [
+            5.0,
+            7.5,
+            5.5,
+            8.0
+          ],
+          "texture": "#journal"
+        },
+        "east": {
+          "uv": [
+            15.0,
+            0.5,
+            15.5,
+            6.75
+          ],
+          "texture": "#journal"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        1.5,
+        8
+      ],
+      "to": [
+        13.0,
+        14.0,
+        9
+      ],
+      "faces": {
+        "east": {
+          "uv": [
+            0.0,
+            9.0,
+            6.25,
+            9.5
+          ],
+          "texture": "#journal",
+          "rotation": 90
+        },
+        "up": {
+          "uv": [
+            0.0,
+            9.0,
+            4.5,
+            9.5
+          ],
+          "texture": "#journal"
+        },
+        "down": {
+          "uv": [
+            1.0,
+            9.0,
+            5.5,
+            9.5
+          ],
+          "texture": "#journal"
+        },
+        "south": {
+          "uv": [
+            14.5,
+            8.0,
+            15.0,
+            8.5
+          ],
+          "texture": "#journal"
+        },
+        "north": {
+          "uv": [
+            14.5,
+            8.0,
+            15.0,
+            8.5
+          ],
+          "texture": "#journal"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        2.0,
+        9
+      ],
+      "to": [
+        13.5,
+        14.5,
+        10
+      ],
+      "faces": {
+        "east": {
+          "uv": [
+            0.0,
+            9.5,
+            6.25,
+            10.0
+          ],
+          "texture": "#journal",
+          "rotation": 90
+        },
+        "up": {
+          "uv": [
+            0.0,
+            9.5,
+            4.75,
+            10.0
+          ],
+          "texture": "#journal"
+        },
+        "down": {
+          "uv": [
+            1.0,
+            9.5,
+            5.75,
+            10.0
+          ],
+          "texture": "#journal"
+        },
+        "south": {
+          "uv": [
+            14.5,
+            8.0,
+            15.0,
+            8.5
+          ],
+          "texture": "#journal"
+        },
+        "north": {
+          "uv": [
+            14.5,
+            8.0,
+            15.0,
+            8.5
+          ],
+          "texture": "#journal"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        1.5,
+        7.99
+      ],
+      "to": [
+        13.5,
+        14.5,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            0.0,
+            4.75,
+            6.5
+          ],
+          "texture": "#pages"
+        }
+      }
+    },
+    {
+      "from": [
+        11,
+        3,
+        8.25
+      ],
+      "to": [
+        14,
+        4.5,
+        8.75
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            13.0,
+            10.5,
+            14.5,
+            11.5
+          ],
+          "texture": "#journal"
+        },
+        "north": {
+          "uv": [
+            13.0,
+            10.5,
+            14.5,
+            11.5
+          ],
+          "texture": "#journal"
+        },
+        "up": {
+          "uv": [
+            13.0,
+            10.5,
+            14.5,
+            10.75
+          ],
+          "texture": "#journal"
+        },
+        "down": {
+          "uv": [
+            13.0,
+            11.5,
+            14.5,
+            11.75
+          ],
+          "texture": "#journal"
+        },
+        "east": {
+          "uv": [
+            13.0,
+            10.5,
+            13.25,
+            11.5
+          ],
+          "texture": "#journal"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        13.5,
+        9.25
+      ],
+      "to": [
+        6.5,
+        16.5,
+        9.75
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            13.0,
+            10.5,
+            14.5,
+            11.5
+          ],
+          "texture": "#journal"
+        },
+        "north": {
+          "uv": [
+            13.0,
+            10.5,
+            14.5,
+            11.5
+          ],
+          "texture": "#journal"
+        },
+        "up": {
+          "uv": [
+            13.0,
+            10.5,
+            14.5,
+            10.75
+          ],
+          "texture": "#journal"
+        },
+        "down": {
+          "uv": [
+            13.0,
+            11.5,
+            14.5,
+            11.75
+          ],
+          "texture": "#journal"
+        },
+        "east": {
+          "uv": [
+            13.0,
+            10.5,
+            13.25,
+            11.5
+          ],
+          "texture": "#journal"
+        }
+      }
+    },
+    {
+      "from": [
+        6.5,
+        13.5,
+        9.25
+      ],
+      "to": [
+        8,
+        16,
+        9.75
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            13.0,
+            10.5,
+            14.5,
+            11.5
+          ],
+          "texture": "#journal"
+        },
+        "north": {
+          "uv": [
+            13.0,
+            10.5,
+            14.5,
+            11.5
+          ],
+          "texture": "#journal"
+        },
+        "up": {
+          "uv": [
+            13.0,
+            10.5,
+            14.5,
+            10.75
+          ],
+          "texture": "#journal"
+        },
+        "down": {
+          "uv": [
+            13.0,
+            11.5,
+            14.5,
+            11.75
+          ],
+          "texture": "#journal"
+        },
+        "east": {
+          "uv": [
+            13.0,
+            10.5,
+            13.25,
+            11.5
+          ],
+          "texture": "#journal"
+        }
+      }
+    }
+  ]
+}

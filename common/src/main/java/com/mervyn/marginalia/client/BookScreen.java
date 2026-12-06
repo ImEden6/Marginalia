@@ -9,6 +9,7 @@ import com.mervyn.marginalia.core.Note;
 import com.mervyn.marginalia.core.PageRef;
 import com.mervyn.marginalia.core.PageTurner;
 import com.mervyn.marginalia.item.JournalItem;
+import com.mervyn.marginalia.item.ModItems;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.CharacterEvent;
@@ -460,6 +461,9 @@ public class BookScreen extends CanvasScreen {
         BookSounds.close();
         if (contents != null) {
             LAST_OPENED.put(bookId, contents.pages().get(turner.target()));
+        }
+        if (minecraft.player != null && minecraft.player.getUseItem().is(ModItems.JOURNAL.get())) {
+            minecraft.gameMode.releaseUsingItem(minecraft.player);
         }
     }
 

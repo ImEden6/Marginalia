@@ -5,6 +5,7 @@ import com.mervyn.marginalia.item.JournalItem;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 
 import java.util.stream.IntStream;
@@ -19,8 +20,16 @@ public class OpenKey {
                 Inventory inventory = minecraft.player.getInventory();
                 IntStream.concat(IntStream.of(inventory.getSelectedSlot()), IntStream.range(0, inventory.getContainerSize()))
                         .filter(slot -> opens(inventory, slot))
-                        .findFirst().ifPresent(BookScreen::open);
+                        .findFirst().ifPresent(slot -> open(minecraft, slot));
             }
+        }
+    }
+
+    private static void open(Minecraft minecraft, int slot) {
+        if (slot == minecraft.player.getInventory().getSelectedSlot()) {
+            minecraft.gameMode.useItem(minecraft.player, InteractionHand.MAIN_HAND);
+        } else {
+            BookScreen.open(slot);
         }
     }
 

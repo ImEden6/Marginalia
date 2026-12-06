@@ -1,8 +1,8 @@
 {
   "gui_light": "front",
   "textures": {
-    "journal": "marginalia:item/journal_book",
-    "particle": "marginalia:item/journal_book"
+    "pages": "marginalia:item/journal_pages",
+    "particle": "marginalia:item/journal_used"
   },
   "display": {
     "firstperson_righthand": {

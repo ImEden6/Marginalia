@@ -43,7 +43,7 @@ public class ClientConfig {
                 properties.setProperty(REDUCED_MOTION, String.valueOf(reducedMotion));
                 Files.createDirectories(FILE.getParent());
                 try (Writer writer = Files.newBufferedWriter(FILE)) {
-                    properties.store(writer, "turn_millis is how long a page takes to turn, from 0 to " + LONGEST_TURN + ". 0 turns pages instantly. reduced_motion=true stops every animation in the book.");
+                    properties.store(writer, "turn_millis is how long a page takes to turn, from 0 to " + LONGEST_TURN + ". 0 turns pages instantly. The cover takes twice as long as a page. reduced_motion=true stops every animation in the book.");
                 }
             }
         } catch (IOException | NumberFormatException e) {

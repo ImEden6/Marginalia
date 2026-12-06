@@ -12,8 +12,53 @@
       }
     ],
     "fallback": {
-      "type": "minecraft:model",
-      "model": "marginalia:item/journal"
+      "type": "marginalia:journal",
+      "stages": [
+        {
+          "from": 0,
+          "pages": 2,
+          "front": "marginalia:item/journal/fresh_front",
+          "back": "marginalia:item/journal/fresh_back",
+          "spine": "marginalia:item/journal/fresh_spine",
+          "strap": "marginalia:item/journal/fresh_strap",
+          "loose_strap": "marginalia:item/journal/fresh_loose_strap"
+        },
+        {
+          "from": 34,
+          "pages": 4,
+          "front": "marginalia:item/journal/used_front",
+          "back": "marginalia:item/journal/used_back",
+          "spine": "marginalia:item/journal/used_spine",
+          "strap": "marginalia:item/journal/used_strap",
+          "loose_strap": "marginalia:item/journal/used_loose_strap"
+        },
+        {
+          "from": 67,
+          "pages": 6,
+          "front": "marginalia:item/journal/worn_front",
+          "back": "marginalia:item/journal/worn_back",
+          "spine": "marginalia:item/journal/worn_spine",
+          "strap": "marginalia:item/journal/worn_strap",
+          "loose_strap": "marginalia:item/journal/worn_loose_strap"
+        }
+      ],
+      "hinge": 4,
+      "centre": 8.5,
+      "opens_to": 165,
+      "ribbon": "marginalia:item/journal/ribbon",
+      "ribbon_places": {
+        "red": 4.2,
+        "orange": 5.15,
+        "yellow": 6.1,
+        "green": 7.05,
+        "cyan": 8,
+        "blue": 11.15,
+        "purple": 12,
+        "black": 12.85
+      },
+      "note": "marginalia:item/journal/note",
+      "note_highest": 13.25,
+      "note_lowest": 2.75
     }
   }
 }

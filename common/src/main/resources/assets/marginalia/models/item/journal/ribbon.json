@@ -1,0 +1,143 @@
+{
+  "parent": "marginalia:item/journal_held",
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        7.75
+      ],
+      "to": [
+        0.75,
+        2,
+        8.25
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            10.0,
+            0.0,
+            10.5,
+            1.0
+          ],
+          "texture": "#pages",
+          "tintindex": 0
+        },
+        "north": {
+          "uv": [
+            10.0,
+            0.0,
+            10.5,
+            1.0
+          ],
+          "texture": "#pages",
+          "tintindex": 0
+        },
+        "east": {
+          "uv": [
+            10.0,
+            0.0,
+            10.25,
+            1.0
+          ],
+          "texture": "#pages",
+          "tintindex": 0
+        },
+        "west": {
+          "uv": [
+            10.0,
+            0.0,
+            10.25,
+            1.0
+          ],
+          "texture": "#pages",
+          "tintindex": 0
+        },
+        "up": {
+          "uv": [
+            10.0,
+            0.0,
+            10.5,
+            0.25
+          ],
+          "texture": "#pages",
+          "tintindex": 0
+        }
+      }
+    },
+    {
+      "from": [
+        0.25,
+        -2,
+        7.75
+      ],
+      "to": [
+        1,
+        0,
+        8.25
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            10.0,
+            1.0,
+            10.5,
+            2.0
+          ],
+          "texture": "#pages",
+          "tintindex": 0
+        },
+        "north": {
+          "uv": [
+            10.0,
+            1.0,
+            10.5,
+            2.0
+          ],
+          "texture": "#pages",
+          "tintindex": 0
+        },
+        "east": {
+          "uv": [
+            10.0,
+            1.0,
+            10.25,
+            2.0
+          ],
+          "texture": "#pages",
+          "tintindex": 0
+        },
+        "west": {
+          "uv": [
+            10.0,
+            1.0,
+            10.25,
+            2.0
+          ],
+          "texture": "#pages",
+          "tintindex": 0
+        },
+        "down": {
+          "uv": [
+            10.0,
+            1.5,
+            10.5,
+            1.75
+          ],
+          "texture": "#pages",
+          "tintindex": 0
+        },
+        "up": {
+          "uv": [
+            10.0,
+            0.0,
+            10.5,
+            0.25
+          ],
+          "texture": "#pages",
+          "tintindex": 0
+        }
+      }
+    }
+  ]
+}

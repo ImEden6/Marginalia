@@ -1,8 +1,10 @@
 package com.mervyn.marginalia.item;
 
 import com.mervyn.marginalia.core.Annotations;
+import com.mervyn.marginalia.core.Book;
 import com.mervyn.marginalia.core.Edit;
 import com.mervyn.marginalia.core.Library;
+import com.mervyn.marginalia.core.QuestProgress;
 import com.mervyn.marginalia.data.BookFiles;
 import com.mervyn.marginalia.network.EditPayload;
 import com.mervyn.marginalia.network.OpenedPayload;
@@ -13,6 +15,7 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 public class JournalNotes {
 
@@ -39,6 +42,17 @@ public class JournalNotes {
         }
         stack.set(ModItems.ANNOTATIONS.get(), after);
         QuestSavedData.of(player.level().getServer()).remember(player.getUUID(), book, after);
+    }
+
+    public static void wear(ServerPlayer player, Function<String, QuestProgress> progress) {
+        for (ItemStack stack : player.getInventory()) {
+            String id = JournalItem.book(stack, library());
+            Book book = id == null ? null : library().books().get(id);
+            int wear = book == null ? 0 : library().percentDone(book, progress);
+            if (wear > JournalItem.wear(stack)) {
+                stack.set(ModItems.WEAR.get(), wear);
+            }
+        }
     }
 
     public static void died(ServerPlayer player) {

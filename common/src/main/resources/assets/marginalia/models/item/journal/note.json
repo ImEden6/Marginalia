@@ -1,0 +1,69 @@
+{
+  "parent": "marginalia:item/journal_held",
+  "elements": [
+    {
+      "from": [
+        12,
+        -0.75,
+        -0.125
+      ],
+      "to": [
+        14.75,
+        0.75,
+        0.125
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            11.0,
+            0.0,
+            12.5,
+            0.75
+          ],
+          "texture": "#pages",
+          "tintindex": 0
+        },
+        "north": {
+          "uv": [
+            11.0,
+            0.0,
+            12.5,
+            0.75
+          ],
+          "texture": "#pages",
+          "tintindex": 0
+        },
+        "up": {
+          "uv": [
+            11.0,
+            0.0,
+            12.5,
+            0.25
+          ],
+          "texture": "#pages",
+          "tintindex": 0
+        },
+        "down": {
+          "uv": [
+            11.0,
+            0.5,
+            12.5,
+            0.75
+          ],
+          "texture": "#pages",
+          "tintindex": 0
+        },
+        "east": {
+          "uv": [
+            11.0,
+            0.0,
+            11.25,
+            0.75
+          ],
+          "texture": "#pages",
+          "tintindex": 0
+        }
+      }
+    }
+  ]
+}
