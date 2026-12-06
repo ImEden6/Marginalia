@@ -6,7 +6,6 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Util;
 
 public class BookSounds {
@@ -16,6 +15,7 @@ public class BookSounds {
     private static final SoundEvent PENCIL = sound("pencil");
     private static final SoundEvent COLOURING = sound("colouring");
     private static final SoundEvent SEAL = sound("seal_crack");
+    private static final SoundEvent REWARD = sound("reward_land");
     private static final SoundEvent STICK = sound("note_stick");
     private static final SoundEvent PEEL = sound("note_peel");
     private static final SoundEvent RIBBON = sound("ribbon");
@@ -23,6 +23,11 @@ public class BookSounds {
     private static final SoundEvent CLOSE = sound("book_close");
     private static final int PAGE_GAP = 70;
     private static final int QUIET = 400;
+    private static final float SOFTER = 0.8F;
+    private static final float QUIETEST = 0.5F;
+    private static final float PITCH_DRIFT = 0.05F;
+    private static final float PITCH_STEP = 1 / 12F;
+    private static final float HIGHEST_PITCH = 4 / 3F;
 
     private static SoundInstance lastPage;
     private static long lastPageAt;
@@ -32,8 +37,12 @@ public class BookSounds {
         return SoundEvent.createVariableRangeEvent(Constants.id(name));
     }
 
-    private static SoundInstance play(SoundEvent sound, float low, float high, float volume) {
-        SoundInstance instance = SimpleSoundInstance.forUI(sound, low + (float) Math.random() * (high - low), volume);
+    private static SoundInstance play(SoundEvent sound, float volume) {
+        return play(sound, 1 + PITCH_DRIFT * (2 * (float) Math.random() - 1), volume);
+    }
+
+    private static SoundInstance play(SoundEvent sound, float pitch, float volume) {
+        SoundInstance instance = SimpleSoundInstance.forUI(sound, pitch, volume);
         manager().play(instance);
         return instance;
     }
@@ -47,56 +56,55 @@ public class BookSounds {
         if (now - lastPageAt < PAGE_GAP) {
             return;
         }
-        burst = now - lastPageAt > QUIET ? 1 : Math.max(0.5F, burst * 0.8F);
-        page(PAGE, 0.6F * burst, now);
+        burst = now - lastPageAt > QUIET ? 1 : Math.max(QUIETEST, burst * SOFTER);
+        page(PAGE, burst, now);
     }
 
     public static void riffle() {
-        page(RIFFLE, 0.6F, Util.getMillis());
+        page(RIFFLE, 1, Util.getMillis());
     }
 
     private static void page(SoundEvent sound, float volume, long now) {
         if (lastPage != null) {
             manager().stop(lastPage);
         }
-        lastPage = play(sound, 0.95F, 1.05F, volume);
+        lastPage = play(sound, volume);
         lastPageAt = now;
     }
 
     public static void pencil() {
-        play(PENCIL, 0.95F, 1.08F, 0.5F);
+        play(PENCIL, 1);
     }
 
     public static void colouring() {
-        play(COLOURING, 0.97F, 1.03F, 0.45F);
+        play(COLOURING, 1);
     }
 
     public static void sealCracks() {
-        play(SEAL, 0.95F, 1.05F, 0.6F);
+        play(SEAL, 1);
     }
 
     public static void rewardLands(int index) {
-        float pitch = Math.min(1.6F, 1.2F + 0.1F * index);
-        play(SoundEvents.ITEM_PICKUP, pitch, pitch, 0.08F);
+        play(REWARD, Math.min(HIGHEST_PITCH, 1 + PITCH_STEP * index), 1);
     }
 
     public static void noteSticks() {
-        play(STICK, 0.95F, 1.08F, 0.5F);
+        play(STICK, 1);
     }
 
     public static void notePeels() {
-        play(PEEL, 0.95F, 1.08F, 0.5F);
+        play(PEEL, 1);
     }
 
     public static void ribbon() {
-        play(RIBBON, 0.95F, 1.05F, 0.5F);
+        play(RIBBON, 1);
     }
 
     public static void open() {
-        play(OPEN, 0.97F, 1.03F, 0.6F);
+        play(OPEN, 1);
     }
 
     public static void close() {
-        play(CLOSE, 0.97F, 1.03F, 0.6F);
+        play(CLOSE, 1);
     }
 }

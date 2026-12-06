@@ -6,6 +6,9 @@ public record Note(int id, String writer, String name, String colour, String tex
 
     public static final int WIDTH = 58;
     public static final int HEIGHT = 42;
+    public static final int NARROWEST = 24;
+    public static final int WIDEST = 130;
+    public static final int SIDE = 6;
     public static final int LONGEST = 120;
     public static final List<String> COLOURS = List.of("yellow", "pink", "green", "blue");
 

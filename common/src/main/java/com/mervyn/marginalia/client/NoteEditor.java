@@ -102,7 +102,7 @@ public class NoteEditor {
         drawText(canvas, mine);
         canvas.pop();
         if (!mine) {
-            canvas.text(Component.translatable("marginalia.note.writer", note.name()).getVisualOrderText(), x + SIDE, y + HEIGHT - 14, Ink.FADED);
+            canvas.text(Component.translatable("marginalia.note.writer", note.name()).getVisualOrderText(), x + SIDE, y + HEIGHT - 14, Ink.ink().faded());
             return;
         }
         for (int i = 0; i < Note.COLOURS.size(); i++) {
@@ -128,7 +128,7 @@ public class NoteEditor {
             if (mine && end > start) {
                 canvas.sprite(MARKER, font.width(text.substring(from, start)), i * LINE - 1, font.width(text.substring(start, end)), LINE);
             }
-            canvas.text(Component.literal(text.substring(from, to)).getVisualOrderText(), 0, i * LINE, Ink.DARK);
+            canvas.text(Component.literal(text.substring(from, to)).getVisualOrderText(), 0, i * LINE, Ink.ink().text());
         }
         int line = field.getLineAtCursor();
         if (mine && line >= 0 && (Util.getMillis() - openedAt) / BLINK % 2 == 0) {

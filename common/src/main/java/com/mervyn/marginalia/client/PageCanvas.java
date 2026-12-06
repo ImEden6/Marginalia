@@ -1,8 +1,10 @@
 package com.mervyn.marginalia.client;
 
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -12,8 +14,6 @@ import org.joml.Matrix3x2f;
 import org.joml.Vector2f;
 
 public class PageCanvas {
-
-    private static final int TOOLTIP_WIDTH = 170;
 
     private final GuiGraphicsExtractor graphics;
     private final Font font;
@@ -78,7 +78,7 @@ public class PageCanvas {
     }
 
     public void tooltip(Component text) {
-        graphics.setTooltipForNextFrame(font, font.split(text, TOOLTIP_WIDTH), mouseX, mouseY);
+        graphics.setTooltipForNextFrame(font, Tooltip.splitTooltip(Minecraft.getInstance(), text), mouseX, mouseY);
     }
 
     public void handCursor() {

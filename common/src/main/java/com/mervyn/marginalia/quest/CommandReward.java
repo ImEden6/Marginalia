@@ -9,7 +9,6 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -48,7 +47,7 @@ public record CommandReward(String command, Line label, Optional<Item> icon) imp
             }
         };
         player.level().getServer().getCommands().performPrefixedCommand(
-                player.createCommandSourceStack().withSource(log).withPermission(LevelBasedPermissionSet.GAMEMASTER), command);
+                player.createCommandSourceStack().withSource(log).withPermission(player.level().getServer().getFunctionCompilationPermissions()), command);
     }
 
     @Override

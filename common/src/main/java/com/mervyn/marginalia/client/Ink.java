@@ -1,32 +1,59 @@
 package com.mervyn.marginalia.client;
 
-public class Ink {
+import com.google.gson.JsonParser;
+import com.mervyn.marginalia.Constants;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.JsonOps;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.minecraft.util.ExtraCodecs;
+import net.minecraft.world.item.DyeColor;
 
-    public static final int DARK = 0xFF38281D;
-    public static final int FADED = 0xFF6D573F;
-    public static final int FAINT = 0xFF99825F;
-    public static final int LINK = 0xFF2F4F7F;
-    public static final int RED = 0xFF9C2F26;
-    public static final int GREEN = 0xFF4A6B2A;
+import java.io.Reader;
+import java.util.Map;
 
-    public static int dyed(String dye) {
-        return switch (dye) {
-            case "orange" -> 0xFFD0752F;
-            case "magenta" -> 0xFFB0588F;
-            case "light_blue" -> 0xFF6BA0B8;
-            case "yellow" -> 0xFFDDB548;
-            case "lime" -> 0xFF8FA93F;
-            case "pink" -> 0xFFD9929A;
-            case "gray" -> 0xFF5E5750;
-            case "light_gray" -> 0xFFA39B8C;
-            case "cyan" -> 0xFF3F8580;
-            case "purple" -> 0xFF7A4D86;
-            case "blue" -> 0xFF4A5A94;
-            case "brown" -> 0xFF80553A;
-            case "green" -> 0xFF5F7A33;
-            case "red" -> 0xFFAB3B32;
-            case "black" -> 0xFF3B332E;
-            default -> 0xFFE8E0CC;
-        };
+public record Ink(int text, int faded, int faint, int link, int done, Map<DyeColor, Integer> dyes) {
+
+    public static final Identifier FILE = Constants.id("book_colours.json");
+
+    private static final Codec<Integer> COLOUR = ExtraCodecs.STRING_RGB_COLOR;
+    private static final Codec<Ink> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            COLOUR.fieldOf("text").forGetter(Ink::text),
+            COLOUR.fieldOf("faded").forGetter(Ink::faded),
+            COLOUR.fieldOf("faint").forGetter(Ink::faint),
+            COLOUR.fieldOf("link").forGetter(Ink::link),
+            COLOUR.fieldOf("done").forGetter(Ink::done),
+            Codec.unboundedMap(DyeColor.CODEC, COLOUR).validate(dyes -> dyes.size() == DyeColor.values().length
+                    ? DataResult.success(dyes)
+                    : DataResult.error(() -> "dyes needs all " + DyeColor.values().length + " colours")).fieldOf("dyes").forGetter(Ink::dyes)
+    ).apply(instance, Ink::new));
+
+    private static Ink ink;
+
+    public static Ink ink() {
+        return ink;
+    }
+
+    public static ResourceManagerReloadListener loader() {
+        return Ink::load;
+    }
+
+    private static void load(ResourceManager manager) {
+        for (Resource file : manager.getResourceStack(FILE).reversed()) {
+            try (Reader reader = file.openAsReader()) {
+                ink = CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader)).getOrThrow();
+                return;
+            } catch (Exception e) {
+                Constants.LOG.error("Could not read {} from {}: {}", FILE, file.sourcePackId(), e.getMessage());
+            }
+        }
+    }
+
+    public int dyed(String dye) {
+        return dyes.get(DyeColor.byName(dye, DyeColor.WHITE));
     }
 }

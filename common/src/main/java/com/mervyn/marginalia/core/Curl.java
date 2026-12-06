@@ -2,8 +2,9 @@ package com.mervyn.marginalia.core;
 
 public record Curl(float[] x, float[] scale, float[] shade) {
 
+    public static final int STRIPS = 24;
     private static final float EYE = 900;
-    static final float UPRIGHT = progressAt(0, 1, 1, 24);
+    static final float UPRIGHT = progressAt(0, 1, 1, STRIPS);
 
     public static Curl of(float progress, boolean forward, int width, int strips) {
         float[] x = new float[strips + 1];

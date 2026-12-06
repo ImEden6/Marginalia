@@ -64,7 +64,7 @@ public class BookToast implements Toast {
         canvas.sprite(BACKGROUND, 0, 0, width(), height());
         Marks.box(canvas, 12, 11);
         Marks.tick(canvas, 12, 11, ClientConfig.reducedMotion() ? 1 : Moments.pencilStroke(Math.max(0, visibleFor - BEFORE_TICK)));
-        canvas.text(TextBlock.shortened(font, title, TEXT_WIDTH), TEXT_X, 7, Ink.DARK);
-        canvas.text(Component.translatable("marginalia.toast.finished").getVisualOrderText(), TEXT_X, 18, Ink.GREEN);
+        canvas.text(TextBlock.shortened(font, title, TEXT_WIDTH), TEXT_X, 7, Ink.ink().text());
+        canvas.text(Component.translatable("marginalia.toast.finished").getVisualOrderText(), TEXT_X, 18, Ink.ink().done());
     }
 }

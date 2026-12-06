@@ -36,7 +36,7 @@ public class ImageBlock implements Block {
         taped = image.taped();
         top = taped ? TOP : 0;
         caption = image.caption()
-                .map(line -> new TextBlock(font, TextBlock.styled(line).copy().withStyle(Style.EMPTY.withItalic(true)), Page.TEXT_WIDTH, Ink.FADED, true, link -> {
+                .map(line -> new TextBlock(font, TextBlock.styled(line).copy().withStyle(Style.EMPTY.withItalic(true)), Page.TEXT_WIDTH, Ink.ink().faded(), true, link -> {
                 }))
                 .orElse(null);
         this.moments = moments;

@@ -2,6 +2,8 @@
   "item.marginalia.journal": "Journal",
   "marginalia.index": "Back to the index",
   "marginalia.claim": "Break the seal",
+  "marginalia.count": "%s / %s",
+  "marginalia.tally": "%s/%s",
   "marginalia.hand_in": "Hand in (%s / %s)",
   "marginalia.nothing_found": "Nothing right now",
   "marginalia.filter.active": "Only quests you can do now",

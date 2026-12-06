@@ -29,6 +29,10 @@ public record Library(Map<String, Book> books, Map<String, Chapter> chapters) {
                 .toList();
     }
 
+    public Book bookOf(String quest) {
+        return bookWith(quest.substring(0, quest.indexOf('#')));
+    }
+
     public Book bookWith(String chapter) {
         return books.entrySet().stream()
                 .filter(book -> book.getValue().chapters().contains(chapter))

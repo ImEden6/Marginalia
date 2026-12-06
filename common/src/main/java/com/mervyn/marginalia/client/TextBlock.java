@@ -4,6 +4,7 @@ import com.mervyn.marginalia.core.Line;
 import com.mervyn.marginalia.core.Markup;
 import net.minecraft.client.gui.Font;
 import net.minecraft.locale.Language;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
@@ -58,7 +59,7 @@ public class TextBlock implements Block {
                 style = style.withItalic(true);
             }
             if (!run.link().isEmpty()) {
-                style = style.withColor(Ink.LINK).withUnderlined(true).withInsertion(run.link());
+                style = style.withColor(Ink.ink().link()).withUnderlined(true).withInsertion(run.link());
             }
             text.append(Component.literal(run.text()).withStyle(style));
         }
@@ -69,7 +70,7 @@ public class TextBlock implements Block {
         if (font.width(text) <= width) {
             return text.getVisualOrderText();
         }
-        return Language.getInstance().getVisualOrder(FormattedText.composite(font.substrByWidth(text, width - font.width("...")), Component.literal("...")));
+        return Language.getInstance().getVisualOrder(FormattedText.composite(font.substrByWidth(text, width - font.width(CommonComponents.ELLIPSIS)), CommonComponents.ELLIPSIS));
     }
 
     private void findLinks(int line) {

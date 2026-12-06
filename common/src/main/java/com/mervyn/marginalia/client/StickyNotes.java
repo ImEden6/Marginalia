@@ -31,8 +31,8 @@ public class StickyNotes {
     private static final int FLAG_HEIGHT = 16;
     private static final int FLAG_SHOWN = 9;
     private static final int FLAG_GAP = 17;
-    private static final int LAST_FLAG = Page.HEIGHT - 24;
-    private static final int DRAG_START = 3;
+    static final int LAST_FLAG = Page.HEIGHT - 24;
+    static final int FLAGS_BELOW = 4;
     private static final Random IDS = new Random();
 
     private record Flag(Paper paper, int spread, boolean right, int y) {
@@ -210,7 +210,7 @@ public class StickyNotes {
     }
 
     public void drag(int mouseX, int mouseY) {
-        if (!moved && Math.max(Math.abs(mouseX - pressedX), Math.abs(mouseY - pressedY)) >= DRAG_START) {
+        if (!moved && Math.max(Math.abs(mouseX - pressedX), Math.abs(mouseY - pressedY)) >= BookScreen.DRAG_START) {
             moved = true;
             if (!fresh) {
                 BookSounds.notePeels();

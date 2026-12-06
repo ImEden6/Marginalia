@@ -1,0 +1,25 @@
+{
+  "text": "#38281D",
+  "faded": "#6D573F",
+  "faint": "#99825F",
+  "link": "#2F4F7F",
+  "done": "#4A6B2A",
+  "dyes": {
+    "white": "#E8E0CC",
+    "orange": "#D0752F",
+    "magenta": "#B0588F",
+    "light_blue": "#6BA0B8",
+    "yellow": "#DDB548",
+    "lime": "#8FA93F",
+    "pink": "#D9929A",
+    "gray": "#5E5750",
+    "light_gray": "#A39B8C",
+    "cyan": "#3F8580",
+    "purple": "#7A4D86",
+    "blue": "#4A5A94",
+    "brown": "#80553A",
+    "green": "#5F7A33",
+    "red": "#AB3B32",
+    "black": "#3B332E"
+  }
+}

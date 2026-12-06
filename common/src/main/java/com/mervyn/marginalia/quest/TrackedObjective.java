@@ -37,6 +37,6 @@ public interface TrackedObjective extends Objective {
     }
 
     default Component status(int count) {
-        return count() == 1 ? Component.empty() : Component.literal(count + " / " + count());
+        return count() == 1 ? Component.empty() : Component.translatable("marginalia.count", count, count());
     }
 }

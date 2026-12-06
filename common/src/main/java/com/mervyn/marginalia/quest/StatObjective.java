@@ -87,7 +87,7 @@ public record StatObjective(Stat<?> stat, int count, boolean countEarlier, Optio
 
     @Override
     public Component status(int count) {
-        return Component.literal(shorten(stat.format(count)) + " / " + shorten(stat.format(this.count)));
+        return Component.translatable("marginalia.count", shorten(stat.format(count)), shorten(stat.format(this.count)));
     }
 
     private static String shorten(String amount) {

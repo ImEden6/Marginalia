@@ -145,7 +145,7 @@ public class QuestEvents {
     }
 
     private static Set<UUID> sharers(ServerPlayer player, String id) {
-        Book book = BookFiles.loaded().library().bookWith(id.substring(0, id.indexOf('#')));
+        Book book = BookFiles.loaded().library().bookOf(id);
         return book != null && ServerConfig.sharesProgress(book)
                 ? Teams.of(player.level().getServer(), player.getUUID()).map(Teams.Team::members).orElse(Set.of(player.getUUID()))
                 : Set.of(player.getUUID());
@@ -179,7 +179,7 @@ public class QuestEvents {
         if (quest == null || !before.canClaim(quest) || !JournalItem.isCarriedBy(player)) {
             return;
         }
-        Book book = BookFiles.loaded().library().bookWith(payload.quest().substring(0, payload.quest().indexOf('#')));
+        Book book = BookFiles.loaded().library().bookOf(payload.quest());
         new Teamwork(data).claim(player.getUUID(), payload.quest(), quest, book != null && ServerConfig.sharesRewards(book));
         for (Map.Entry<String, Reward> reward : quest.rewards().entrySet()) {
             if (!before.claimed().contains(reward.getKey())) {

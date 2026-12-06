@@ -20,7 +20,8 @@ public class ChapterTabs {
     private static final Identifier TAB_HOVERED = Constants.id("book/tab_chapter_hovered");
     private static final Identifier TAB_CURRENT = Constants.id("book/tab_chapter_current");
     private static final int SPACING = 21;
-    private static final int ROOM = 105;
+    private static final int FLAG_ROOM = 27;
+    private static final int ROOM = StickyNotes.LAST_FLAG - FLAG_ROOM - StickyNotes.FLAGS_BELOW - BookScreen.CHAPTER_TABS_Y;
     private static final float ICON_SCALE = 0.75F;
     private static final List<String> USUAL_ORDER = List.of("green", "orange", "blue", "red", "purple", "cyan", "yellow", "brown");
 
@@ -34,7 +35,7 @@ public class ChapterTabs {
             Chapter chapter = library.chapters().get(id);
             if (chapter != null && !chapter.spreads().isEmpty()) {
                 String colour = chapter.tabColour().isEmpty() ? USUAL_ORDER.get(tabs.size() % USUAL_ORDER.size()) : chapter.tabColour();
-                tabs.add(new Tab(id, TextBlock.styled(chapter.title()), new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(chapter.icon()))), Ink.dyed(colour)));
+                tabs.add(new Tab(id, TextBlock.styled(chapter.title()), new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(chapter.icon()))), Ink.ink().dyed(colour)));
             }
         }
     }

@@ -12,7 +12,7 @@ public class HeadingBlock implements Block {
     private final TextBlock text;
 
     public HeadingBlock(Font font, Component title) {
-        text = new TextBlock(font, title.copy().withStyle(style -> style.withBold(true)), Page.TEXT_WIDTH, Ink.DARK, true, link -> {
+        text = new TextBlock(font, title.copy().withStyle(style -> style.withBold(true)), Page.TEXT_WIDTH, Ink.ink().text(), true, link -> {
         });
     }
 

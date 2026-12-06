@@ -13,6 +13,9 @@ public class PageTurner {
 
     public static final int USUAL_MILLIS = 190;
     private static final int GAP = 45;
+    private static final int QUICK_GAP = 30;
+    private static final int QUICKEST_GAP = 25;
+    private static final int LONG_RIFFLE = 6;
     private static final int RIFFLE_LEAF = 220;
     private static final int RIFFLE_DISTANCE = 4;
     private static final int MOST_LEAVES = 7;
@@ -135,7 +138,7 @@ public class PageTurner {
         for (int i = 0; i < count; i++) {
             int start = from + (to - from) * i / count;
             int end = from + (to - from) * (i + 1) / count;
-            int gap = i <= 1 || i == count - 1 ? GAP : count > 5 && i > 2 && i < count - 2 ? 25 : 30;
+            int gap = i <= 1 || i == count - 1 ? GAP : count >= LONG_RIFFLE && i > 2 && i < count - 2 ? QUICKEST_GAP : QUICK_GAP;
             waiting.add(new Launch(new Leaf(start, end, RIFFLE_LEAF * pace, i > 0, i < count - 1), gap * pace, i == 0 ? Sound.RIFFLE : Sound.NONE));
         }
     }
@@ -207,8 +210,8 @@ public class PageTurner {
         return leaves.reversed().stream().filter(leaf -> !leaf.isReturning()).findFirst().map(Leaf::to).orElse(nearSpread());
     }
 
-    public float sinceLaunch() {
-        return sinceLaunch;
+    public boolean canRepeat() {
+        return sinceLaunch >= 2 * GAP * pace;
     }
 
     public boolean isStill() {

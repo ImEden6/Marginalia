@@ -2,6 +2,7 @@ package com.mervyn.marginalia.client;
 
 import com.mervyn.marginalia.Constants;
 import net.minecraft.client.gui.Font;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
@@ -26,10 +27,10 @@ public class IndexRow implements Block {
     private final Moments moments;
     private final String quest;
 
-    private IndexRow(Font font, boolean chapter, Moments moments, String quest, Component title, String tally, ItemStack icon, boolean done, boolean locked, boolean reward, Runnable open) {
+    private IndexRow(Font font, boolean chapter, Moments moments, String quest, Component title, Component tally, ItemStack icon, boolean done, boolean locked, boolean reward, Runnable open) {
         this.chapter = chapter;
-        this.title = font.split(title, Page.TEXT_WIDTH - TEXT_X - (tally.isEmpty() ? 0 : font.width(tally) + 2) - (reward ? 11 : 0));
-        this.tally = Component.literal(tally).getVisualOrderText();
+        this.title = font.split(title, Page.TEXT_WIDTH - TEXT_X - (tally == CommonComponents.EMPTY ? 0 : font.width(tally) + 2) - (reward ? 11 : 0));
+        this.tally = tally.getVisualOrderText();
         this.tallyWidth = font.width(tally);
         this.icon = icon;
         this.done = done;
@@ -41,11 +42,11 @@ public class IndexRow implements Block {
     }
 
     public static IndexRow chapter(Font font, Component title, ItemStack icon, int done, int total, Runnable open) {
-        return new IndexRow(font, true, null, "", title.copy().withStyle(style -> style.withBold(true)), total == 0 ? "" : done + "/" + total, icon, false, false, false, open);
+        return new IndexRow(font, true, null, "", title.copy().withStyle(style -> style.withBold(true)), total == 0 ? CommonComponents.EMPTY : Component.translatable("marginalia.tally", done, total), icon, false, false, false, open);
     }
 
     public static IndexRow quest(Font font, Moments moments, String quest, Component title, boolean done, boolean locked, boolean reward, Runnable open) {
-        return new IndexRow(font, false, moments, quest, title, "", ItemStack.EMPTY, done, locked, reward, open);
+        return new IndexRow(font, false, moments, quest, title, CommonComponents.EMPTY, ItemStack.EMPTY, done, locked, reward, open);
     }
 
     @Override
@@ -69,9 +70,9 @@ public class IndexRow implements Block {
             Marks.tick(canvas, 5, 0, moments.tick(quest, done));
         }
         for (int i = 0; i < title.size(); i++) {
-            canvas.text(title.get(i), TEXT_X, textY + i * TextBlock.LINE_HEIGHT, hovered ? Ink.LINK : done ? Ink.FADED : locked ? Ink.FAINT : Ink.DARK);
+            canvas.text(title.get(i), TEXT_X, textY + i * TextBlock.LINE_HEIGHT, hovered ? Ink.ink().link() : done ? Ink.ink().faded() : locked ? Ink.ink().faint() : Ink.ink().text());
         }
-        canvas.text(tally, Page.TEXT_WIDTH - tallyWidth, textY, Ink.FADED);
+        canvas.text(tally, Page.TEXT_WIDTH - tallyWidth, textY, Ink.ink().faded());
         if (reward) {
             canvas.sprite(REWARD, Page.TEXT_WIDTH - 9, 1, 9, 9);
         }

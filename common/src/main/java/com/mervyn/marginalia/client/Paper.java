@@ -6,6 +6,7 @@ import com.mervyn.marginalia.core.PageRef;
 import com.mervyn.marginalia.core.Spot;
 import com.mervyn.marginalia.core.Widget;
 import net.minecraft.client.gui.Font;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
@@ -17,7 +18,6 @@ public class Paper {
 
     private static final Identifier SHADOW = Constants.id("book/note_shadow");
     private static final Identifier PIN = Constants.id("book/note_pin");
-    private static final int SIDE = 6;
     private static final int TOP = 9;
     private static final int BOTTOM = 7;
     private static final int LINES = 3;
@@ -48,7 +48,7 @@ public class Paper {
         colour = note.colour();
         words = Component.literal(note.text());
         text = null;
-        lines = font.split(words, width - 2 * SIDE);
+        lines = font.split(words, width - 2 * Note.SIDE);
     }
 
     public Paper(Font font, Widget.Note printed, String key, PageRef page, boolean right, Spot moved, Consumer<String> follow) {
@@ -57,9 +57,9 @@ public class Paper {
         this.key = key;
         this.page = page;
         this.right = right;
-        width = Math.max(printed.width(), printed.picture().map(picture -> picture.width() + 2 * SIDE).orElse(0));
+        width = Math.max(printed.width(), printed.picture().map(picture -> picture.width() + 2 * Note.SIDE).orElse(0));
         words = printed.text().map(TextBlock::styled).orElse(Component.empty());
-        text = printed.text().isEmpty() ? null : new TextBlock(font, words, width - 2 * SIDE, Ink.DARK, false, follow);
+        text = printed.text().isEmpty() ? null : new TextBlock(font, words, width - 2 * Note.SIDE, Ink.ink().text(), false, follow);
         height = TOP + pictureHeight() + (text == null ? 0 : text.height()) + BOTTOM;
         spot = (moved == null ? printed.at() : moved).on(right, width, height);
         colour = printed.colour();
@@ -126,17 +126,17 @@ public class Paper {
         canvas.sprite(sprite(colour), 0, 0, width, height);
         if (note != null) {
             for (int i = 0; i < Math.min(LINES, lines.size()); i++) {
-                canvas.text(lines.get(i), SIDE, TOP - 1 + i * TextBlock.LINE_HEIGHT, Ink.DARK);
+                canvas.text(lines.get(i), Note.SIDE, TOP - 1 + i * TextBlock.LINE_HEIGHT, Ink.ink().text());
             }
             if (lines.size() > LINES) {
-                canvas.text(Component.literal("...").getVisualOrderText(), width - 17, height - 12, Ink.FADED);
+                canvas.text(CommonComponents.ELLIPSIS.getVisualOrderText(), width - 17, height - 12, Ink.ink().faded());
             }
         } else {
             printed.picture().ifPresent(picture -> canvas.picture(Identifier.parse(picture.texture()), (width - picture.width()) / 2, TOP, picture.width(), picture.height()));
             if (text != null) {
                 canvas.push();
-                canvas.move(SIDE, TOP + pictureHeight());
-                text.draw(canvas, mouseX - x - SIDE, mouseY - y - TOP - pictureHeight());
+                canvas.move(Note.SIDE, TOP + pictureHeight());
+                text.draw(canvas, mouseX - x - Note.SIDE, mouseY - y - TOP - pictureHeight());
                 canvas.pop();
             }
             canvas.sprite(PIN, width / 2 - 2, 1, 5, 5);
@@ -145,6 +145,6 @@ public class Paper {
     }
 
     public boolean follow(int mouseX, int mouseY) {
-        return text != null && text.click(mouseX - spot.x() - SIDE, mouseY - spot.y() - TOP - pictureHeight());
+        return text != null && text.click(mouseX - spot.x() - Note.SIDE, mouseY - spot.y() - TOP - pictureHeight());
     }
 }

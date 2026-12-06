@@ -16,7 +16,6 @@ public class LeafPainter {
     private static final Identifier SHADOW_RIGHT = Constants.id("book/shadow_right");
     private static final Identifier GHOST_LEFT = Constants.id("book/page_ghost_left");
     private static final Identifier GHOST_RIGHT = Constants.id("book/page_ghost_right");
-    static final int STRIPS = 24;
     private static final int SHADOW = 24;
     private static final float UPRIGHT = 0.45F;
 
@@ -43,7 +42,7 @@ public class LeafPainter {
     }
 
     public void draw(List<Leaf> leaves) {
-        int strips = leaves.size() > 1 ? STRIPS / 2 : STRIPS;
+        int strips = leaves.size() > 1 ? Curl.STRIPS / 2 : Curl.STRIPS;
         List<Bent> bent = leaves.stream()
                 .sorted(Comparator.comparingDouble(leaf -> -Math.abs(leaf.progress() - UPRIGHT)))
                 .map(leaf -> new Bent(leaf, Curl.of(leaf.progress(), leaf.isForward(), Page.WIDTH, strips)))

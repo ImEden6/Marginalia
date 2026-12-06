@@ -14,6 +14,7 @@ import java.util.Properties;
 public class ClientConfig {
 
     private static final String TURN_MILLIS = "turn_millis";
+    private static final int LONGEST_TURN = 2000;
     private static final String REDUCED_MOTION = "reduced_motion";
     private static final Path FILE = Services.PLATFORM.getConfigDir().resolve("marginalia-client.properties");
 
@@ -35,14 +36,14 @@ public class ClientConfig {
                 try (Reader reader = Files.newBufferedReader(FILE)) {
                     properties.load(reader);
                 }
-                turnMillis = Math.clamp(Integer.parseInt(properties.getProperty(TURN_MILLIS, String.valueOf(turnMillis)).trim()), 0, 2000);
+                turnMillis = Math.clamp(Integer.parseInt(properties.getProperty(TURN_MILLIS, String.valueOf(turnMillis)).trim()), 0, LONGEST_TURN);
                 reducedMotion = Boolean.parseBoolean(properties.getProperty(REDUCED_MOTION, "false").trim());
             } else {
                 properties.setProperty(TURN_MILLIS, String.valueOf(turnMillis));
                 properties.setProperty(REDUCED_MOTION, String.valueOf(reducedMotion));
                 Files.createDirectories(FILE.getParent());
                 try (Writer writer = Files.newBufferedWriter(FILE)) {
-                    properties.store(writer, "turn_millis is how long a page takes to turn, 0 turns pages instantly. reduced_motion=true stops every animation in the book.");
+                    properties.store(writer, "turn_millis is how long a page takes to turn, from 0 to " + LONGEST_TURN + ". 0 turns pages instantly. reduced_motion=true stops every animation in the book.");
                 }
             }
         } catch (IOException | NumberFormatException e) {

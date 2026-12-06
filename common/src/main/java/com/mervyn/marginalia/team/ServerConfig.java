@@ -9,10 +9,26 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Properties;
 
 public class ServerConfig {
+
+    private enum Sharing {
+        BOOK, TEAM, PLAYER;
+
+        static final List<String> KEYS = Arrays.stream(values()).map(Sharing::key).toList();
+
+        String key() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+
+        boolean shares(boolean bookShares) {
+            return this == BOOK ? bookShares : this == TEAM;
+        }
+    }
 
     private static final Path FILE = Services.PLATFORM.getConfigDir().resolve("marginalia-server.properties");
     private static final String HELP = """
@@ -20,19 +36,19 @@ public class ServerConfig {
             progress and rewards say who shares them: team, player, or book to let each book decide.""";
 
     private static String teams = "auto";
-    private static String progress = "book";
-    private static String rewards = "book";
+    private static Sharing progress = Sharing.BOOK;
+    private static Sharing rewards = Sharing.BOOK;
 
     static String teams() {
         return teams;
     }
 
     public static boolean sharesProgress(Book book) {
-        return progress.equals("book") ? book.teamProgress() : progress.equals("team");
+        return progress.shares(book.teamProgress());
     }
 
     public static boolean sharesRewards(Book book) {
-        return rewards.equals("book") ? book.teamRewards() : rewards.equals("team");
+        return rewards.shares(book.teamRewards());
     }
 
     public static void load() {
@@ -44,8 +60,8 @@ public class ServerConfig {
                 }
             } else {
                 properties.setProperty("teams", teams);
-                properties.setProperty("progress", progress);
-                properties.setProperty("rewards", rewards);
+                properties.setProperty("progress", progress.key());
+                properties.setProperty("rewards", rewards.key());
                 Files.createDirectories(FILE.getParent());
                 try (Writer writer = Files.newBufferedWriter(FILE)) {
                     properties.store(writer, HELP);
@@ -55,8 +71,8 @@ public class ServerConfig {
             Constants.LOG.error("Could not read {}: {}", FILE, e.getMessage());
         }
         teams = read(properties, "teams", "auto", List.of("auto", "ftbteams", "openpartiesandclaims", "none"));
-        progress = read(properties, "progress", "book", List.of("book", "team", "player"));
-        rewards = read(properties, "rewards", "book", List.of("book", "team", "player"));
+        progress = Sharing.valueOf(read(properties, "progress", Sharing.BOOK.key(), Sharing.KEYS).toUpperCase(Locale.ROOT));
+        rewards = Sharing.valueOf(read(properties, "rewards", Sharing.BOOK.key(), Sharing.KEYS).toUpperCase(Locale.ROOT));
     }
 
     private static String read(Properties properties, String key, String usual, List<String> choices) {

@@ -76,7 +76,7 @@ public class PageWriter {
             }
         }
         if (empty) {
-            page.add(new TextBlock(font, Component.translatable("marginalia.nothing_found"), Page.TEXT_WIDTH, Ink.FAINT, true, link -> {
+            page.add(new TextBlock(font, Component.translatable("marginalia.nothing_found"), Page.TEXT_WIDTH, Ink.ink().faint(), true, link -> {
             }), 12);
         }
         if (pages.size() % 2 == 1) {
@@ -121,7 +121,7 @@ public class PageWriter {
         for (Widget widget : widgets) {
             Block block = switch (widget) {
                 case Widget.Heading heading -> new HeadingBlock(font, TextBlock.styled(heading.text()));
-                case Widget.Text text -> new TextBlock(font, TextBlock.styled(text.text()), Page.TEXT_WIDTH, Ink.DARK, false,
+                case Widget.Text text -> new TextBlock(font, TextBlock.styled(text.text()), Page.TEXT_WIDTH, Ink.ink().text(), false,
                         target -> open.accept(PageRef.parse(target, ref.chapter())));
                 case Widget.Image image -> image(ref, chapter, spread, image);
                 case Widget.QuestEntry entry -> chapter.quests().containsKey(entry.quest())

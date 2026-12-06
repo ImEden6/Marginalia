@@ -55,7 +55,7 @@ public class BookCodecs {
 
     private static final Codec<Widget.Picture> PICTURE = RecordCodecBuilder.create(instance -> instance.group(
             ID.fieldOf("texture").forGetter(Widget.Picture::texture),
-            Codec.intRange(1, 118).fieldOf("width").forGetter(Widget.Picture::width),
+            Codec.intRange(1, Note.WIDEST - 2 * Note.SIDE).fieldOf("width").forGetter(Widget.Picture::width),
             ExtraCodecs.POSITIVE_INT.fieldOf("height").forGetter(Widget.Picture::height)
     ).apply(instance, Widget.Picture::new));
 
@@ -73,10 +73,10 @@ public class BookCodecs {
             ).apply(instance, Widget.Image::new)),
             "note", RecordCodecBuilder.<Widget.Note>mapCodec(instance -> instance.group(
                     Codec.STRING.fieldOf("id").forGetter(Widget.Note::id),
-                    Codec.STRING.optionalFieldOf("colour", "yellow").forGetter(Widget.Note::colour),
+                    Codec.STRING.optionalFieldOf("colour", Note.COLOURS.getFirst()).forGetter(Widget.Note::colour),
                     LINE.optionalFieldOf("text").forGetter(Widget.Note::text),
                     PICTURE.optionalFieldOf("picture").forGetter(Widget.Note::picture),
-                    Codec.intRange(24, 130).optionalFieldOf("width", Note.WIDTH).forGetter(Widget.Note::width),
+                    Codec.intRange(Note.NARROWEST, Note.WIDEST).optionalFieldOf("width", Note.WIDTH).forGetter(Widget.Note::width),
                     AnnotationCodecs.SPOT.fieldOf("at").forGetter(Widget.Note::at)
             ).apply(instance, Widget.Note::new)),
             "quest", Codec.STRING.fieldOf("quest").xmap(Widget.QuestEntry::new, Widget.QuestEntry::quest));

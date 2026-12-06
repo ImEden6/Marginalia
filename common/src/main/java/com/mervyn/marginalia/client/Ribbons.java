@@ -58,7 +58,7 @@ public class Ribbons {
                         : spread == current ? Component.translatable("marginalia.ribbon.take")
                         : Component.translatable("marginalia.ribbon.go", title(contents.pages().get(spread))));
             }
-            canvas.tinted(RIBBON, PLACES[i], Page.HEIGHT + length - HEIGHT, WIDTH, HEIGHT, Ink.dyed(ribbon));
+            canvas.tinted(RIBBON, PLACES[i], Page.HEIGHT + length - HEIGHT, WIDTH, HEIGHT, Ink.ink().dyed(ribbon));
         }
     }
 

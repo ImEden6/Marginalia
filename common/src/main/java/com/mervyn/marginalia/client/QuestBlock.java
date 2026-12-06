@@ -8,7 +8,6 @@ import com.mervyn.marginalia.core.QuestProgress;
 import com.mervyn.marginalia.network.ClaimPayload;
 import com.mervyn.marginalia.network.ClickPayload;
 import com.mervyn.marginalia.platform.Services;
-import com.mervyn.marginalia.quest.CheckmarkObjective;
 import com.mervyn.marginalia.quest.GivenReward;
 import com.mervyn.marginalia.quest.TrackedObjective;
 import net.minecraft.client.gui.Font;
@@ -94,7 +93,7 @@ public class QuestBlock implements Block {
         this.openQuest = openQuest;
         this.moments = moments;
         quest = library.quest(id);
-        title = new TextBlock(font, TextBlock.styled(quest.title()).copy().withStyle(style -> style.withBold(true)), Page.TEXT_WIDTH, Ink.DARK, false, link -> {
+        title = new TextBlock(font, TextBlock.styled(quest.title()).copy().withStyle(style -> style.withBold(true)), Page.TEXT_WIDTH, Ink.ink().text(), false, link -> {
         });
         int y = title.height() + GAP;
         for (Map.Entry<String, Objective> entry : quest.objectives().entrySet()) {
@@ -163,13 +162,13 @@ public class QuestBlock implements Block {
     private void drawLocked(PageCanvas canvas, int mouseX, int mouseY) {
         int y = 0;
         for (FormattedCharSequence line : font.split(TextBlock.styled(quest.title()), Page.TEXT_WIDTH)) {
-            canvas.text(line, 0, y, Ink.FAINT);
+            canvas.text(line, 0, y, Ink.ink().faint());
             y += TextBlock.LINE_HEIGHT;
         }
         for (Missing missing : missing()) {
             boolean hovered = missing.isOver(mouseX, mouseY);
             for (int i = 0; i < missing.lines.size(); i++) {
-                canvas.text(missing.lines.get(i), 0, missing.y + i * TextBlock.LINE_HEIGHT, hovered ? Ink.LINK : Ink.FADED);
+                canvas.text(missing.lines.get(i), 0, missing.y + i * TextBlock.LINE_HEIGHT, hovered ? Ink.ink().link() : Ink.ink().faded());
             }
             if (hovered) {
                 canvas.handCursor();
@@ -195,12 +194,12 @@ public class QuestBlock implements Block {
                 canvas.tooltip(shown);
             }
         }
+        Component status = row.objective.status(count).copy().withStyle(style -> style.withUnderlined(hovered));
         List<FormattedCharSequence> label = row.labels.get(row.shown());
         for (int i = 0; i < label.size(); i++) {
-            canvas.text(label.get(i), row.textX, row.y + i * TextBlock.LINE_HEIGHT, done ? Ink.FADED : hovered && row.objective instanceof CheckmarkObjective ? Ink.LINK : Ink.DARK);
+            canvas.text(label.get(i), row.textX, row.y + i * TextBlock.LINE_HEIGHT, done ? Ink.ink().faded() : hovered && status.getString().isEmpty() ? Ink.ink().link() : Ink.ink().text());
         }
-        Component status = row.objective.status(count).copy().withStyle(style -> style.withUnderlined(hovered));
-        canvas.text(status.getVisualOrderText(), row.textX, row.statusY(), clickable ? Ink.LINK : done ? Ink.GREEN : Ink.FADED);
+        canvas.text(status.getVisualOrderText(), row.textX, row.statusY(), clickable ? Ink.ink().link() : done ? Ink.ink().done() : Ink.ink().faded());
         if (hovered) {
             canvas.handCursor();
         }

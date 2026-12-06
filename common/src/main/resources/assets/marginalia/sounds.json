@@ -1,12 +1,13 @@
 {
-  "page_turn": { "sounds": [ { "name": "minecraft:item.book.page_turn", "type": "event", "volume": 0.3, "pitch": 1.2 } ] },
-  "riffle": { "sounds": [ { "name": "minecraft:item.book.page_turn", "type": "event", "volume": 0.33, "pitch": 1.4 } ] },
-  "pencil": { "sounds": [ { "name": "minecraft:entity.villager.work_cartographer", "type": "event", "volume": 0.24, "pitch": 1.6 } ] },
-  "colouring": { "sounds": [ { "name": "minecraft:item.brush.brushing.generic", "type": "event", "volume": 0.67, "pitch": 1.35 } ] },
-  "seal_crack": { "sounds": [ { "name": "minecraft:block.candle.break", "type": "event", "volume": 0.58, "pitch": 0.85 } ] },
-  "note_stick": { "sounds": [ { "name": "minecraft:entity.item_frame.add_item", "type": "event", "volume": 0.4, "pitch": 1.4 } ] },
-  "note_peel": { "sounds": [ { "name": "minecraft:entity.item_frame.remove_item", "type": "event", "volume": 0.4, "pitch": 1.5 } ] },
-  "ribbon": { "sounds": [ { "name": "minecraft:item.bundle.insert", "type": "event", "volume": 0.5, "pitch": 1.2 } ] },
-  "book_open": { "sounds": [ { "name": "minecraft:item.armor.equip_leather", "type": "event", "volume": 0.33, "pitch": 0.9 } ] },
-  "book_close": { "sounds": [ { "name": "minecraft:item.book.put", "type": "event", "volume": 0.5 } ] }
+  "page_turn": { "sounds": [ { "name": "minecraft:item.book.page_turn", "type": "event", "volume": 0.18, "pitch": 1.2 } ] },
+  "riffle": { "sounds": [ { "name": "minecraft:item.book.page_turn", "type": "event", "volume": 0.198, "pitch": 1.4 } ] },
+  "pencil": { "sounds": [ { "name": "minecraft:entity.villager.work_cartographer", "type": "event", "volume": 0.12, "pitch": 1.6 } ] },
+  "colouring": { "sounds": [ { "name": "minecraft:item.brush.brushing.generic", "type": "event", "volume": 0.3015, "pitch": 1.35 } ] },
+  "seal_crack": { "sounds": [ { "name": "minecraft:block.candle.break", "type": "event", "volume": 0.348, "pitch": 0.85 } ] },
+  "reward_land": { "sounds": [ { "name": "minecraft:entity.item.pickup", "type": "event", "volume": 0.08, "pitch": 1.2 } ] },
+  "note_stick": { "sounds": [ { "name": "minecraft:entity.item_frame.add_item", "type": "event", "volume": 0.2, "pitch": 1.4 } ] },
+  "note_peel": { "sounds": [ { "name": "minecraft:entity.item_frame.remove_item", "type": "event", "volume": 0.2, "pitch": 1.5 } ] },
+  "ribbon": { "sounds": [ { "name": "minecraft:item.bundle.insert", "type": "event", "volume": 0.25, "pitch": 1.2 } ] },
+  "book_open": { "sounds": [ { "name": "minecraft:item.armor.equip_leather", "type": "event", "volume": 0.198, "pitch": 0.9 } ] },
+  "book_close": { "sounds": [ { "name": "minecraft:item.book.put", "type": "event", "volume": 0.3 } ] }
 }

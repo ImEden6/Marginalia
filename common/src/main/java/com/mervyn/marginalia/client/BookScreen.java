@@ -39,11 +39,10 @@ public class BookScreen extends CanvasScreen {
     private static final int TAB_HEIGHT = 17;
     private static final int TAB_X = -15;
     private static final int TAB_Y = 16;
-    private static final int CHAPTER_TABS_Y = 24;
+    static final int CHAPTER_TABS_Y = 24;
     private static final int CHAPTER_TABS_X = 2 * Page.WIDTH - 3;
-    private static final int HELD_KEY_GAP = 90;
     private static final int WHEEL_REST = 200;
-    private static final int DRAG_START = 3;
+    static final int DRAG_START = 3;
     private static final double CLOSEST_GRIP = 0.5;
     private static final int AWAY = Integer.MIN_VALUE / 2;
 
@@ -134,7 +133,7 @@ public class BookScreen extends CanvasScreen {
             turner.reset(fresh.size(), spread);
         }
         contents = fresh;
-        notes = new StickyNotes(font, journal, editor, contents, TAB_Y + TAB_HEIGHT + 4, CHAPTER_TABS_Y + tabs.bottom() + 4,
+        notes = new StickyNotes(font, journal, editor, contents, TAB_Y + TAB_HEIGHT + StickyNotes.FLAGS_BELOW, CHAPTER_TABS_Y + tabs.bottom() + StickyNotes.FLAGS_BELOW,
                 (page, target) -> open(PageRef.parse(target, page.chapter())));
         ribbons = new Ribbons(journal, contents, title);
     }
@@ -258,7 +257,7 @@ public class BookScreen extends CanvasScreen {
         canvas.sprite((right ? RIGHT_PAGES : LEFT_PAGES)[spread % 3], 0, 0, Page.WIDTH, Page.HEIGHT);
         page(spread, right).draw(canvas, mouseX, mouseY);
         Component number = Component.literal(String.valueOf(spread * 2 + (right ? 2 : 1)));
-        canvas.text(number.getVisualOrderText(), (Page.WIDTH - font.width(number)) / 2, Page.HEIGHT - 15, Ink.FADED);
+        canvas.text(number.getVisualOrderText(), (Page.WIDTH - font.width(number)) / 2, Page.HEIGHT - 15, Ink.ink().faded());
         notes.draw(canvas, spread, right, mouseX, mouseY);
     }
 
@@ -358,7 +357,7 @@ public class BookScreen extends CanvasScreen {
             }
         }
         if (dragged) {
-            turner.hold(Curl.progressAt(grip * Page.WIDTH - inward, grip, Page.WIDTH, LeafPainter.STRIPS));
+            turner.hold(Curl.progressAt(grip * Page.WIDTH - inward, grip, Page.WIDTH, Curl.STRIPS));
         }
         return true;
     }
@@ -415,7 +414,7 @@ public class BookScreen extends CanvasScreen {
             editor.key(event);
             return true;
         }
-        if (event.key() == heldKey && turner.sinceLaunch() < HELD_KEY_GAP) {
+        if (event.key() == heldKey && !turner.canRepeat()) {
             return true;
         }
         heldKey = event.key();
