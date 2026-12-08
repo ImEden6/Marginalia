@@ -20,6 +20,11 @@ dependencies {
     }
     commonJava project(path: ':common', configuration: 'commonJava')
     commonResources project(path: ':common', configuration: 'commonResources')
+    if (findProperty('viewer') == 'jei') {
+        runtimeOnly("mezz.jei:jei-${minecraft_version}-${project.name}:${jei_version}") { exclude group: 'net.fabricmc'; exclude group: 'net.fabricmc.fabric-api' }
+    } else if (findProperty('viewer') == 'rei') {
+        runtimeOnly("me.shedaniel:RoughlyEnoughItems-${project.name}:${rei_version}") { exclude group: 'net.fabricmc'; exclude group: 'net.fabricmc.fabric-api' }
+    }
 }
 
 tasks.named('compileJava', JavaCompile) {
