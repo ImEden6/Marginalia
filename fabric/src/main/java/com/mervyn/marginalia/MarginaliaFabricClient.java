@@ -5,6 +5,7 @@ import com.mervyn.marginalia.client.Ink;
 import com.mervyn.marginalia.client.JournalModel;
 import com.mervyn.marginalia.client.OpenKey;
 import com.mervyn.marginalia.network.Payloads;
+import com.mervyn.marginalia.recipe.RecipeViewer;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -25,6 +26,7 @@ public class MarginaliaFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ClientConfig.load();
+        RecipeViewer.find();
         ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloadListener(Ink.FILE, Ink.loader());
         ItemModels.ID_MAPPER.put(JournalModel.ID, JournalModel.Unbaked.CODEC);
         KeyMappingHelper.registerKeyMapping(OpenKey.KEY);

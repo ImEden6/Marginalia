@@ -58,6 +58,7 @@ public class ClientLibrary {
         if (payload.everything()) {
             PROGRESS.clear();
             Moments.forget();
+            LiveSketch.forget();
         } else {
             payload.quests().forEach(ClientLibrary::notice);
         }

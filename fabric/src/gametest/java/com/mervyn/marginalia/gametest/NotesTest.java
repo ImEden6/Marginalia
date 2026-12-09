@@ -105,9 +105,9 @@ public class NotesTest implements FabricClientGameTest {
             Annotations before = saved();
             context.setScreen(() -> null);
             game.getServer().runCommand("clear @a");
-            context.waitTicks(3);
+            context.waitFor(minecraft -> minecraft.player.getMainHandItem().isEmpty());
             game.getServer().runCommand("give @a marginalia:journal");
-            context.waitTicks(3);
+            context.waitFor(minecraft -> !minecraft.player.getMainHandItem().isEmpty());
             openBook();
             check("a new journal gets the lost notes back", saved().equals(before));
             context.setScreen(() -> null);

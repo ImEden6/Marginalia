@@ -4,6 +4,7 @@ import com.mervyn.marginalia.client.ClientConfig;
 import com.mervyn.marginalia.client.Ink;
 import com.mervyn.marginalia.client.JournalModel;
 import com.mervyn.marginalia.client.OpenKey;
+import com.mervyn.marginalia.recipe.RecipeViewer;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -19,6 +20,7 @@ public class MarginaliaNeoForgeClient {
 
     public MarginaliaNeoForgeClient(IEventBus eventBus) {
         ClientConfig.load();
+        RecipeViewer.find();
         eventBus.addListener((AddClientReloadListenersEvent event) -> event.addListener(Ink.FILE, Ink.loader()));
         eventBus.addListener((RegisterItemModelsEvent event) -> event.register(JournalModel.ID, JournalModel.Unbaked.CODEC));
         eventBus.addListener((RegisterKeyMappingsEvent event) -> event.register(OpenKey.KEY));

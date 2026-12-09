@@ -36,6 +36,18 @@
       "right": [
         { "type": "quest", "quest": "high_ground" }
       ]
+    },
+    {
+      "id": "the_ledge",
+      "left": [
+        { "type": "heading", "text": "The ledge" },
+        { "type": "text", "text": "Something lives up here and it does not like company." },
+        { "type": "entity", "entity": "minecraft:goat", "quest": "high_ground", "width": 72, "height": 64, "caption": "Don't turn your back" }
+      ],
+      "right": [
+        { "type": "text", "text": "Start back early. These come out once the sun is behind the hills." },
+        { "type": "entity", "entity": "minecraft:zombie", "quest": "stretch", "width": 48, "height": 80, "caption": "Slow, at least" }
+      ]
     }
   ]
 }

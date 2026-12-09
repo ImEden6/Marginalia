@@ -18,7 +18,8 @@
       "id": "the_way_down",
       "left": [
         { "type": "heading", "text": "The way down" },
-        { "type": "text", "text": "Stairs, not a shaft. Count your steps and leave a torch on the left, so on the way out they are all on the right." }
+        { "type": "text", "text": "Stairs, not a shaft. Count your steps and leave a torch on the left, so on the way out they are all on the right." },
+        { "type": "item", "item": "minecraft:iron_pickaxe", "width": 32, "height": 32 }
       ],
       "right": [
         { "type": "quest", "quest": "iron_toll" },

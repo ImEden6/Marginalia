@@ -6,6 +6,7 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -134,6 +135,13 @@ public record Library(Map<String, Book> books, Map<String, Chapter> chapters) {
     }
 
     private void check(Widget widget, String chapter, String where, List<String> problems) {
+        Optional<String> followed = switch (widget) {
+            case Widget.Image image -> image.quest();
+            case Widget.Sketch sketch -> sketch.quest();
+            default -> Optional.empty();
+        };
+        followed.filter(quest -> !chapters.get(chapter).quests().containsKey(quest))
+                .ifPresent(quest -> problems.add(where + ": a picture follows the quest " + quest + ", which does not exist"));
         switch (widget) {
             case Widget.QuestEntry entry when !chapters.get(chapter).quests().containsKey(entry.quest()) ->
                     problems.add(where + ": there is no quest named " + entry.quest());

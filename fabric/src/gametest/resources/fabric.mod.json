@@ -13,6 +13,7 @@
             "com.mervyn.marginalia.gametest.TeamsTest",
             "com.mervyn.marginalia.gametest.AwkwardPackTest",
             "com.mervyn.marginalia.gametest.FeelTest",
+            "com.mervyn.marginalia.gametest.SketchTest",
             "com.mervyn.marginalia.gametest.DedicatedServerTest"
         ]
     },

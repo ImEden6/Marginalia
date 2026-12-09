@@ -36,6 +36,10 @@ public interface TrackedObjective extends Objective {
         return List.of();
     }
 
+    default boolean wantsPictured() {
+        return false;
+    }
+
     default Component status(int count) {
         return count() == 1 ? Component.empty() : Component.translatable("marginalia.count", count, count());
     }

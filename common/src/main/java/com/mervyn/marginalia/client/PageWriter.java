@@ -17,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 public class PageWriter {
@@ -108,12 +109,21 @@ public class PageWriter {
         }
     }
 
-    private ImageBlock image(PageRef ref, Chapter chapter, Spread spread, Widget.Image image) {
-        String quest = image.quest().or(() -> spread.widgets()
+    private static String follows(Optional<String> quest, Spread spread) {
+        return quest.or(() -> spread.widgets()
                 .filter(Widget.QuestEntry.class::isInstance)
                 .map(widget -> ((Widget.QuestEntry) widget).quest())
                 .findFirst()).orElse("");
+    }
+
+    private ImageBlock image(PageRef ref, Chapter chapter, Spread spread, Widget.Image image) {
+        String quest = follows(image.quest(), spread);
         return new ImageBlock(font, image, moments, Library.questId(ref.chapter(), quest), chapter.quests().get(quest));
+    }
+
+    private SketchBlock sketch(PageRef ref, Chapter chapter, Spread spread, Widget.Sketch sketch) {
+        String quest = follows(sketch.quest(), spread);
+        return new SketchBlock(font, sketch, moments, Library.questId(ref.chapter(), quest), chapter.quests().get(quest));
     }
 
     private Page page(PageRef ref, Chapter chapter, Spread spread, List<Widget> widgets, String side) {
@@ -124,6 +134,7 @@ public class PageWriter {
                 case Widget.Text text -> new TextBlock(font, TextBlock.styled(text.text()), Page.TEXT_WIDTH, Ink.ink().text(), false,
                         target -> open.accept(PageRef.parse(target, ref.chapter())));
                 case Widget.Image image -> image(ref, chapter, spread, image);
+                case Widget.Sketch sketch -> sketch(ref, chapter, spread, sketch);
                 case Widget.QuestEntry entry -> chapter.quests().containsKey(entry.quest())
                         ? new QuestBlock(font, Library.questId(ref.chapter(), entry.quest()), library, moments, this::openQuest)
                         : null;

@@ -2,6 +2,8 @@ package com.mervyn.marginalia.client;
 
 import com.mervyn.marginalia.core.Spot;
 
+import net.minecraft.world.item.ItemStack;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -56,5 +58,10 @@ public class Page {
             }
         }
         return false;
+    }
+
+    public ItemStack itemAt(int mouseX, int mouseY) {
+        return blocks.stream().map(placed -> placed.block.itemAt(mouseX - MARGIN, mouseY - placed.y))
+                .filter(item -> !item.isEmpty()).findFirst().orElse(ItemStack.EMPTY);
     }
 }

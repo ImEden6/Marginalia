@@ -4,6 +4,7 @@
   "faint": "#99825F",
   "link": "#2F4F7F",
   "done": "#4A6B2A",
+  "pencil": { "dark": "#4A4440", "soft": "#7D746A", "light": "#A99D8A" },
   "dyes": {
     "white": "#E8E0CC",
     "orange": "#D0752F",

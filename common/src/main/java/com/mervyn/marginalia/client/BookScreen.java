@@ -10,6 +10,7 @@ import com.mervyn.marginalia.core.PageRef;
 import com.mervyn.marginalia.core.PageTurner;
 import com.mervyn.marginalia.item.JournalItem;
 import com.mervyn.marginalia.item.ModItems;
+import com.mervyn.marginalia.recipe.RecipeViewer;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.CharacterEvent;
@@ -19,6 +20,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.HashMap;
 import java.util.List;
@@ -72,6 +74,8 @@ public class BookScreen extends CanvasScreen {
     private double pressX;
     private float grip;
     private boolean dragged;
+    private ItemStack pressedItem = ItemStack.EMPTY;
+    private boolean lookingUp;
     private double wheel;
     private long lastWheel;
 
@@ -101,7 +105,9 @@ public class BookScreen extends CanvasScreen {
 
     @Override
     public void added() {
-        BookSounds.open();
+        if (turner == null) {
+            BookSounds.open();
+        }
     }
 
     @Override
@@ -279,12 +285,28 @@ public class BookScreen extends CanvasScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
+        boolean rightClick = event.button() == InputConstants.MOUSE_BUTTON_RIGHT;
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT && !rightClick) {
             return super.mouseClicked(event, doubleClick);
         }
         if (editor.isOpen()) {
-            editor.click(event.x(), event.y(), width, height, event.hasShiftDown());
+            if (!rightClick) {
+                editor.click(event.x(), event.y(), width, height, event.hasShiftDown());
+            }
             return true;
+        }
+        ItemStack item = itemAt(event.x(), event.y());
+        if (!item.isEmpty() && RecipeViewer.isThere()) {
+            if (rightClick) {
+                lookUp(item, true);
+            } else {
+                pressedItem = item;
+                press(event.x(), event.x() >= left + Page.WIDTH, false);
+            }
+            return true;
+        }
+        if (rightClick) {
+            return super.mouseClicked(event, doubleClick);
         }
         int x = (int) event.x() - left;
         int y = (int) event.y() - top;
@@ -316,6 +338,24 @@ public class BookScreen extends CanvasScreen {
             }
         }
         return true;
+    }
+
+    private void lookUp(ItemStack item, boolean uses) {
+        pressedItem = ItemStack.EMPTY;
+        pressed = 0;
+        lookingUp = true;
+        RecipeViewer.show(item, uses);
+        lookingUp = false;
+    }
+
+    private ItemStack itemAt(double mouseX, double mouseY) {
+        int x = (int) mouseX - left;
+        int y = (int) mouseY - top;
+        if (notes.isHeld() || !turner.isReadable() || !isOverPages(mouseX, mouseY) || cornerAt(mouseX, mouseY) != 0 || notes.at(turner.target(), x, y) != null || StickyNotes.isOverPad(x, y)) {
+            return ItemStack.EMPTY;
+        }
+        boolean right = x >= Page.WIDTH;
+        return page(turner.target(), right).itemAt(right ? x - Page.WIDTH : x, y);
     }
 
     private void press(double x, boolean right, boolean atEdge) {
@@ -372,6 +412,11 @@ public class BookScreen extends CanvasScreen {
             }
             return true;
         }
+        if (!pressedItem.isEmpty() && !dragged) {
+            lookUp(pressedItem, false);
+            return true;
+        }
+        pressedItem = ItemStack.EMPTY;
         if (pressed != 0 && turner.isHeld()) {
             if (dragged) {
                 turner.letGo();
@@ -458,11 +503,13 @@ public class BookScreen extends CanvasScreen {
     @Override
     public void removed() {
         editor.close();
-        BookSounds.close();
+        if (!lookingUp) {
+            BookSounds.close();
+        }
         if (contents != null) {
             LAST_OPENED.put(bookId, contents.pages().get(turner.target()));
         }
-        if (minecraft.player != null && minecraft.player.getUseItem().is(ModItems.JOURNAL.get())) {
+        if (!lookingUp && minecraft.gameMode != null && minecraft.player.getUseItem().is(ModItems.JOURNAL.get())) {
             minecraft.gameMode.releaseUsingItem(minecraft.player);
         }
     }

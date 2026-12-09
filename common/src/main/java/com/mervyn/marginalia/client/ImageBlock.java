@@ -57,12 +57,16 @@ public class ImageBlock implements Block {
     public void draw(PageCanvas canvas, int mouseX, int mouseY) {
         int x = (Page.TEXT_WIDTH - width) / 2;
         if (taped) {
-            canvas.sprite(SCRAP, x - SIDE, 0, width + 2 * SIDE, height());
-            canvas.sprite(TAPE_LEFT, x - SIDE - 6, -4, 24, 10);
-            canvas.sprite(TAPE_RIGHT, x + width + SIDE - 18, -4, 24, 10);
+            int paper = Math.max(width, caption == null ? 0 : caption.width());
+            int left = (Page.TEXT_WIDTH - paper) / 2;
+            canvas.sprite(SCRAP, left - SIDE, 0, paper + 2 * SIDE, height());
+            canvas.sprite(TAPE_LEFT, left - SIDE - 6, -4, 24, 10);
+            canvas.sprite(TAPE_RIGHT, left + paper + SIDE - 18, -4, 24, 10);
         }
-        canvas.picture(texture, x, top, width, height);
-        if (coloured != null) {
+        if (isReady()) {
+            canvas.picture(texture, x, top, width, height);
+        }
+        if (coloured != null && isReady()) {
             drawColour(canvas, x, quest == null ? 1 : moments.colour(questId, ClientLibrary.progress(questId).fraction(quest)));
         }
         if (caption != null) {
@@ -71,6 +75,15 @@ public class ImageBlock implements Block {
             caption.draw(canvas, mouseX, mouseY - captionY());
             canvas.pop();
         }
+    }
+
+    protected boolean isReady() {
+        return true;
+    }
+
+    protected boolean isOverPicture(int mouseX, int mouseY) {
+        int x = (Page.TEXT_WIDTH - width) / 2;
+        return mouseX >= x && mouseX < x + width && mouseY >= top && mouseY < top + height;
     }
 
     private void drawColour(PageCanvas canvas, int x, float reached) {

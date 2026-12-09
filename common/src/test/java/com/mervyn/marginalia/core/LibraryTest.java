@@ -72,6 +72,16 @@ class LibraryTest {
     }
 
     @Test
+    void reportsPicturesThatFollowAMissingQuest() {
+        assertEquals(List.of(), library(spread("x", goat("logs"))).problems());
+        assertEquals(List.of("chapter a:one, spread x: a picture follows the quest lgos, which does not exist"), library(spread("x", goat("lgos"))).problems());
+    }
+
+    private static Widget.Sketch goat(String quest) {
+        return new Widget.Sketch(Widget.Subject.ENTITY, "a:goat", 0, Optional.of(quest), true, 64, 64, Optional.empty());
+    }
+
+    @Test
     void findsQuestsById() {
         assertEquals(LOGS, library().quest("a:one#logs"));
         assertNull(library().quest("a:one#stone"));

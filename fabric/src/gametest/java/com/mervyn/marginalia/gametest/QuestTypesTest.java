@@ -62,7 +62,7 @@ public class QuestTypesTest implements FabricClientGameTest {
             context.getInput().pressKey(InputConstants.KEY_HOME);
             context.waitTicks(15);
             context.takeScreenshot("types_index");
-            for (int i = 0; i < 6; i++) {
+            for (int i = 0; i < 4; i++) {
                 context.getInput().pressKey(InputConstants.KEY_RIGHT);
                 context.waitTicks(8);
             }

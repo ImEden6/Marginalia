@@ -63,6 +63,11 @@ public record ItemObjective(ExtraCodecs.TagOrElementLocation item, int count, bo
     }
 
     @Override
+    public boolean wantsPictured() {
+        return true;
+    }
+
+    @Override
     public List<ItemStack> pictures() {
         if (!item.tag()) {
             return List.of(new ItemStack(BuiltInRegistries.ITEM.getValue(item.id())));

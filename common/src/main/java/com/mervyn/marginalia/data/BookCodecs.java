@@ -7,6 +7,7 @@ import com.mervyn.marginalia.core.Line;
 import com.mervyn.marginalia.core.Note;
 import com.mervyn.marginalia.core.Quest;
 import com.mervyn.marginalia.core.Spread;
+import com.mervyn.marginalia.core.Spot;
 import com.mervyn.marginalia.core.Widget;
 import com.mervyn.marginalia.quest.AdvancementObjective;
 import com.mervyn.marginalia.quest.CheckmarkObjective;
@@ -28,6 +29,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ExtraCodecs;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -51,6 +53,11 @@ public class BookCodecs {
             ? DataResult.success(id)
             : DataResult.error(() -> "no item named " + id));
 
+    private static final int THREE_QUARTER_VIEW = 35;
+    private static final Codec<String> ENTITY_ID = ID.validate(id -> BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.parse(id)).filter(EntityType::canSummon).isPresent()
+            ? DataResult.success(id)
+            : DataResult.error(() -> "no entity named " + id + " that can be summoned"));
+
     private static final Codec<String> DYE = DyeColor.CODEC.xmap(DyeColor::getSerializedName, name -> DyeColor.byName(name, null));
 
     private static final Codec<Widget.Picture> PICTURE = RecordCodecBuilder.create(instance -> instance.group(
@@ -71,6 +78,8 @@ public class BookCodecs {
                     ExtraCodecs.POSITIVE_INT.fieldOf("height").forGetter(Widget.Image::height),
                     LINE.optionalFieldOf("caption").forGetter(Widget.Image::caption)
             ).apply(instance, Widget.Image::new)),
+            "item", sketch(Widget.Subject.ITEM, "item", ITEM_ID, MapCodec.unit(0)),
+            "entity", sketch(Widget.Subject.ENTITY, "entity", ENTITY_ID, Codec.INT.optionalFieldOf("turn", THREE_QUARTER_VIEW)),
             "note", RecordCodecBuilder.<Widget.Note>mapCodec(instance -> instance.group(
                     Codec.STRING.fieldOf("id").forGetter(Widget.Note::id),
                     Codec.STRING.optionalFieldOf("colour", Note.COLOURS.getFirst()).forGetter(Widget.Note::colour),
@@ -80,6 +89,18 @@ public class BookCodecs {
                     AnnotationCodecs.SPOT.fieldOf("at").forGetter(Widget.Note::at)
             ).apply(instance, Widget.Note::new)),
             "quest", Codec.STRING.fieldOf("quest").xmap(Widget.QuestEntry::new, Widget.QuestEntry::quest));
+
+    private static MapCodec<Widget.Sketch> sketch(Widget.Subject subject, String field, Codec<String> id, MapCodec<Integer> turn) {
+        return RecordCodecBuilder.mapCodec(instance -> instance.group(
+                id.fieldOf(field).forGetter(Widget.Sketch::id),
+                turn.forGetter(Widget.Sketch::turn),
+                Codec.STRING.optionalFieldOf("quest").forGetter(Widget.Sketch::quest),
+                Codec.BOOL.optionalFieldOf("taped", true).forGetter(Widget.Sketch::taped),
+                Codec.intRange(1, Spot.TEXT_WIDTH).fieldOf("width").forGetter(Widget.Sketch::width),
+                Codec.intRange(1, Spot.PAGE_HEIGHT).fieldOf("height").forGetter(Widget.Sketch::height),
+                LINE.optionalFieldOf("caption").forGetter(Widget.Sketch::caption)
+        ).apply(instance, (name, turned, quest, taped, width, height, caption) -> new Widget.Sketch(subject, name, turned, quest, taped, width, height, caption)));
+    }
 
     private static final Map<String, MapCodec<? extends TrackedObjective>> OBJECTIVES = Map.of(
             "marginalia:item", ItemObjective.CODEC,

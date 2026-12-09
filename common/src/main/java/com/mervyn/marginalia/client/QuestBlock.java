@@ -10,6 +10,7 @@ import com.mervyn.marginalia.network.ClickPayload;
 import com.mervyn.marginalia.platform.Services;
 import com.mervyn.marginalia.quest.GivenReward;
 import com.mervyn.marginalia.quest.TrackedObjective;
+import com.mervyn.marginalia.recipe.RecipeViewer;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -54,6 +55,12 @@ public class QuestBlock implements Block {
     private static final int PICTURE_MILLIS = 1200;
 
     private record Row(String name, TrackedObjective objective, List<ItemStack> pictures, List<List<FormattedCharSequence>> labels, int y, int textX, int height) {
+
+        private static final int PICTURE_X = 13;
+
+        boolean isOverPicture(int mouseX, int mouseY) {
+            return !pictures.isEmpty() && QuestBlock.isOver(mouseX, mouseY, PICTURE_X, y, 16, 16);
+        }
 
         int shown() {
             return pictures.isEmpty() ? 0 : (int) (Util.getMillis() / PICTURE_MILLIS % pictures.size());
@@ -181,7 +188,8 @@ public class QuestBlock implements Block {
         int count = progress.complete() ? wanted : Math.min(progress.count(row.name), wanted);
         boolean done = count >= wanted;
         boolean clickable = canClick(row, progress);
-        boolean hovered = clickable && row.isOver(mouseX, mouseY);
+        boolean opensRecipe = row.objective.wantsPictured() && RecipeViewer.isThere() && row.isOverPicture(mouseX, mouseY);
+        boolean hovered = clickable && !opensRecipe && row.isOver(mouseX, mouseY);
         int boxY = row.pictures.isEmpty() ? row.y - 1 : row.y + 3;
         float ticked = moments.objectiveTick(id, row.name, done);
         done = ticked == 1;
@@ -189,8 +197,8 @@ public class QuestBlock implements Block {
         Marks.tick(canvas, 0, boxY, ticked);
         if (!row.pictures.isEmpty()) {
             ItemStack shown = row.pictures.get(row.shown());
-            canvas.item(shown, 13, row.y);
-            if (isOver(mouseX, mouseY, 13, row.y, 16, 16)) {
+            canvas.item(shown, Row.PICTURE_X, row.y);
+            if (row.isOverPicture(mouseX, mouseY)) {
                 canvas.tooltip(shown);
             }
         }
@@ -200,7 +208,7 @@ public class QuestBlock implements Block {
             canvas.text(label.get(i), row.textX, row.y + i * TextBlock.LINE_HEIGHT, done ? Ink.ink().faded() : hovered && status.getString().isEmpty() ? Ink.ink().link() : Ink.ink().text());
         }
         canvas.text(status.getVisualOrderText(), row.textX, row.statusY(), clickable ? Ink.ink().link() : done ? Ink.ink().done() : Ink.ink().faded());
-        if (hovered) {
+        if (hovered || opensRecipe) {
             canvas.handCursor();
         }
     }
@@ -268,6 +276,9 @@ public class QuestBlock implements Block {
         }
         if (isOver(mouseX, mouseY, x, y, REWARD_SIZE, REWARD_SIZE)) {
             reward.describe().ifPresentOrElse(canvas::tooltip, () -> canvas.tooltip(picture));
+            if (reward.describe().isEmpty() && RecipeViewer.isThere()) {
+                canvas.handCursor();
+            }
         }
     }
 
@@ -298,6 +309,24 @@ public class QuestBlock implements Block {
             return true;
         }
         return false;
+    }
+
+    @Override
+    public ItemStack itemAt(int mouseX, int mouseY) {
+        if (isLocked(ClientLibrary.progress(id))) {
+            return ItemStack.EMPTY;
+        }
+        for (Row row : rows) {
+            if (row.objective.wantsPictured() && row.isOverPicture(mouseX, mouseY)) {
+                return row.pictures.get(row.shown());
+            }
+        }
+        for (int i = 0; i < rewards.size(); i++) {
+            if (rewards.get(i).describe().isEmpty() && isOver(mouseX, mouseY, rewardX(i), rewardY(i), REWARD_SIZE, REWARD_SIZE)) {
+                return rewards.get(i).picture();
+            }
+        }
+        return ItemStack.EMPTY;
     }
 
     private static boolean isOver(int mouseX, int mouseY, int x, int y, int width, int height) {

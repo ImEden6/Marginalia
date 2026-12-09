@@ -13,6 +13,13 @@ public sealed interface Widget {
     record Image(String texture, Optional<String> coloured, Optional<String> quest, boolean taped, int width, int height, Optional<Line> caption) implements Widget {
     }
 
+    enum Subject {
+        ITEM, ENTITY
+    }
+
+    record Sketch(Subject subject, String id, int turn, Optional<String> quest, boolean taped, int width, int height, Optional<Line> caption) implements Widget {
+    }
+
     record Note(String id, String colour, Optional<Line> text, Optional<Picture> picture, int width, Spot at) implements Widget {
     }
 
