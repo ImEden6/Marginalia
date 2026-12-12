@@ -61,7 +61,7 @@ class LibraryTest {
     }
 
     private static Widget.Image image(int width) {
-        return new Widget.Image("a:oak.png", Optional.empty(), Optional.empty(), true, width, 64, Optional.empty());
+        return new Widget.Image("a:oak.png", Optional.empty(), Optional.empty(), true, width, 64, Optional.empty(), Optional.empty());
     }
 
     @Test
@@ -78,7 +78,7 @@ class LibraryTest {
     }
 
     private static Widget.Sketch goat(String quest) {
-        return new Widget.Sketch(Widget.Subject.ENTITY, "a:goat", 0, Optional.of(quest), true, 64, 64, Optional.empty());
+        return new Widget.Sketch(Widget.Subject.ENTITY, "a:goat", 0, Optional.of(quest), true, 64, 64, Optional.empty(), Optional.empty());
     }
 
     @Test

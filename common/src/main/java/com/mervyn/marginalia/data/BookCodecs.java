@@ -76,7 +76,8 @@ public class BookCodecs {
                     Codec.BOOL.optionalFieldOf("taped", true).forGetter(Widget.Image::taped),
                     ExtraCodecs.POSITIVE_INT.fieldOf("width").forGetter(Widget.Image::width),
                     ExtraCodecs.POSITIVE_INT.fieldOf("height").forGetter(Widget.Image::height),
-                    LINE.optionalFieldOf("caption").forGetter(Widget.Image::caption)
+                    LINE.optionalFieldOf("caption").forGetter(Widget.Image::caption),
+                    AnnotationCodecs.SPOT.optionalFieldOf("at").forGetter(Widget.Image::at)
             ).apply(instance, Widget.Image::new)),
             "item", sketch(Widget.Subject.ITEM, "item", ITEM_ID, MapCodec.unit(0)),
             "entity", sketch(Widget.Subject.ENTITY, "entity", ENTITY_ID, Codec.INT.optionalFieldOf("turn", THREE_QUARTER_VIEW)),
@@ -98,8 +99,9 @@ public class BookCodecs {
                 Codec.BOOL.optionalFieldOf("taped", true).forGetter(Widget.Sketch::taped),
                 Codec.intRange(1, Spot.TEXT_WIDTH).fieldOf("width").forGetter(Widget.Sketch::width),
                 Codec.intRange(1, Spot.PAGE_HEIGHT).fieldOf("height").forGetter(Widget.Sketch::height),
-                LINE.optionalFieldOf("caption").forGetter(Widget.Sketch::caption)
-        ).apply(instance, (name, turned, quest, taped, width, height, caption) -> new Widget.Sketch(subject, name, turned, quest, taped, width, height, caption)));
+                LINE.optionalFieldOf("caption").forGetter(Widget.Sketch::caption),
+                AnnotationCodecs.SPOT.optionalFieldOf("at").forGetter(Widget.Sketch::at)
+        ).apply(instance, (name, turned, quest, taped, width, height, caption, at) -> new Widget.Sketch(subject, name, turned, quest, taped, width, height, caption, at)));
     }
 
     private static final Map<String, MapCodec<? extends TrackedObjective>> OBJECTIVES = Map.of(

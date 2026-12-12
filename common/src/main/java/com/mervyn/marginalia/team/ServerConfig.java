@@ -33,14 +33,20 @@ public class ServerConfig {
     private static final Path FILE = Services.PLATFORM.getConfigDir().resolve("marginalia-server.properties");
     private static final String HELP = """
             teams picks the team mod: auto, ftbteams, openpartiesandclaims or none. auto prefers FTB Teams.
-            progress and rewards say who shares them: team, player, or book to let each book decide.""";
+            progress and rewards say who shares them: team, player, or book to let each book decide.
+            editor says where operators can open the book editor, which writes into the world's datapacks: singleplayer, always or never.""";
 
     private static String teams = "auto";
+    private static String editor = "singleplayer";
     private static Sharing progress = Sharing.BOOK;
     private static Sharing rewards = Sharing.BOOK;
 
     static String teams() {
         return teams;
+    }
+
+    public static boolean allowsEditing(boolean dedicated) {
+        return editor.equals("always") || editor.equals("singleplayer") && !dedicated;
     }
 
     public static boolean sharesProgress(Book book) {
@@ -60,6 +66,7 @@ public class ServerConfig {
                 }
             } else {
                 properties.setProperty("teams", teams);
+                properties.setProperty("editor", editor);
                 properties.setProperty("progress", progress.key());
                 properties.setProperty("rewards", rewards.key());
                 Files.createDirectories(FILE.getParent());
@@ -71,6 +78,7 @@ public class ServerConfig {
             Constants.LOG.error("Could not read {}: {}", FILE, e.getMessage());
         }
         teams = read(properties, "teams", "auto", List.of("auto", "ftbteams", "openpartiesandclaims", "none"));
+        editor = read(properties, "editor", "singleplayer", List.of("singleplayer", "always", "never"));
         progress = Sharing.valueOf(read(properties, "progress", Sharing.BOOK.key(), Sharing.KEYS).toUpperCase(Locale.ROOT));
         rewards = Sharing.valueOf(read(properties, "rewards", Sharing.BOOK.key(), Sharing.KEYS).toUpperCase(Locale.ROOT));
     }

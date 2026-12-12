@@ -20,7 +20,7 @@ public class SketchBlock extends ImageBlock {
     }
 
     private SketchBlock(Font font, Widget.Sketch widget, LiveSketch sketch, Moments moments, String questId, Quest quest) {
-        super(font, new Widget.Image(sketch.pencilled().toString(), Optional.of(sketch.coloured().toString()), widget.quest(), widget.taped(), widget.width(), widget.height(), widget.caption()),
+        super(font, new Widget.Image(sketch.pencilled().toString(), Optional.of(sketch.coloured().toString()), widget.quest(), widget.taped(), widget.width(), widget.height(), widget.caption(), widget.at()),
                 moments, questId, quest);
         this.sketch = sketch;
         item = widget.subject() == Widget.Subject.ITEM ? new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(widget.id()))) : ItemStack.EMPTY;

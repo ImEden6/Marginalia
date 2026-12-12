@@ -23,12 +23,18 @@ public class ClientLibrary {
     private static final Map<String, QuestProgress> PROGRESS = new HashMap<>();
     private static int revision;
 
+    private static Map<String, String> sources = Map.of();
     private static Map<String, Book> incomingBooks = Map.of();
+    private static final Map<String, String> INCOMING_SOURCES = new HashMap<>();
     private static final Map<String, Chapter> INCOMING_CHAPTERS = new HashMap<>();
     private static int awaited;
 
     public static Library library() {
         return library;
+    }
+
+    public static String source(String chapter) {
+        return sources.get(chapter);
     }
 
     public static QuestProgress progress(String quest) {
@@ -44,12 +50,14 @@ public class ClientLibrary {
         payload.books().forEach((id, json) -> read(id, json, BookCodecs::book, books));
         incomingBooks = books;
         INCOMING_CHAPTERS.clear();
+        INCOMING_SOURCES.clear();
         awaited = payload.chapters();
         finishIfDone();
     }
 
     public static void receive(ChapterPayload payload) {
         read(payload.id(), payload.json(), BookCodecs::chapter, INCOMING_CHAPTERS);
+        INCOMING_SOURCES.put(payload.id(), payload.json());
         awaited--;
         finishIfDone();
     }
@@ -81,6 +89,7 @@ public class ClientLibrary {
     private static void finishIfDone() {
         if (awaited == 0) {
             library = new Library(incomingBooks, Map.copyOf(INCOMING_CHAPTERS));
+            sources = Map.copyOf(INCOMING_SOURCES);
             revision++;
         }
     }

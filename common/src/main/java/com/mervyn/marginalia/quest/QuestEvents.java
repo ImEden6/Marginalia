@@ -42,10 +42,22 @@ public class QuestEvents {
         void visit(String id, Quest quest, Set<UUID> sharers);
     }
 
-    public static void sync(ServerPlayer player) {
+    private static void sendBooks(ServerPlayer player) {
         BookFiles.Loaded loaded = BookFiles.loaded();
         Services.NETWORK.toPlayer(player, new BooksPayload(loaded.books(), loaded.chapters().size()));
         loaded.chapters().forEach((id, json) -> Services.NETWORK.toPlayer(player, new ChapterPayload(id, json)));
+    }
+
+    public static void booksChanged(MinecraftServer server) {
+        server.getPlayerList().getPlayers().forEach(player -> {
+            sendBooks(player);
+            refresh(player);
+        });
+    }
+
+    public static void sync(ServerPlayer player) {
+        BookFiles.Loaded loaded = BookFiles.loaded();
+        sendBooks(player);
         MinecraftServer server = player.level().getServer();
         SHOWN.put(player.getUUID(), seen(player));
         Services.NETWORK.toPlayer(player, new ProgressPayload(SHOWN.get(player.getUUID()), true));

@@ -20,6 +20,7 @@ import java.util.function.Function;
 public class BookFiles extends SimplePreparableReloadListener<BookFiles.Loaded> {
 
     public static final Identifier ID = Constants.id("books");
+    private static final String CHAPTERS = "marginalia/chapter";
     public static final int MAX_LENGTH = 300_000;
 
     public record Loaded(Library library, Map<String, String> books, Map<String, String> chapters, List<String> problems) {
@@ -33,18 +34,34 @@ public class BookFiles extends SimplePreparableReloadListener<BookFiles.Loaded> 
 
     @Override
     protected Loaded prepare(ResourceManager manager, ProfilerFiller profiler) {
+        return read(manager);
+    }
+
+    private static Loaded read(ResourceManager manager) {
         List<String> problems = new ArrayList<>();
         Map<String, String> books = new TreeMap<>();
         Map<String, String> chapters = new TreeMap<>();
         Library library = new Library(
                 read(manager, "marginalia/book", BookCodecs::book, books, problems),
-                read(manager, "marginalia/chapter", BookCodecs::chapter, chapters, problems));
+                read(manager, CHAPTERS, BookCodecs::chapter, chapters, problems));
         problems.addAll(library.problems());
         return new Loaded(library, books, chapters, problems);
     }
 
     @Override
     protected void apply(Loaded loaded, ResourceManager manager, ProfilerFiller profiler) {
+        use(loaded);
+    }
+
+    public static void readAgain(ResourceManager manager) {
+        use(read(manager));
+    }
+
+    public static Identifier chapterFile(String chapter) {
+        return Identifier.parse(chapter).withPath(path -> CHAPTERS + "/" + path + ".json");
+    }
+
+    private static void use(Loaded loaded) {
         BookFiles.loaded = loaded;
         loaded.problems().forEach(problem -> Constants.LOG.error("Quest book problem: {}", problem));
         Constants.LOG.info("Loaded {} quest books and {} chapters", loaded.books().size(), loaded.chapters().size());
