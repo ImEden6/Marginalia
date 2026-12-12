@@ -6,6 +6,14 @@ public interface Block {
 
     int height();
 
+    default int left() {
+        return 0;
+    }
+
+    default int width() {
+        return Page.TEXT_WIDTH;
+    }
+
     void draw(PageCanvas canvas, int mouseX, int mouseY);
 
     default boolean click(int mouseX, int mouseY) {

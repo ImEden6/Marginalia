@@ -9,6 +9,8 @@ import com.mervyn.marginalia.core.Note;
 import com.mervyn.marginalia.core.PageRef;
 import com.mervyn.marginalia.core.PageTurner;
 import com.mervyn.marginalia.item.JournalItem;
+import com.mervyn.marginalia.network.AskToEditPayload;
+import com.mervyn.marginalia.platform.Services;
 import com.mervyn.marginalia.item.ModItems;
 import com.mervyn.marginalia.recipe.RecipeViewer;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -33,8 +35,8 @@ public class BookScreen extends CanvasScreen {
     private static final Identifier TAB_HOVERED = Constants.id("book/tab_index_hovered");
     private static final Identifier[] LEFT_PAGES = {Constants.id("book/page_left_0"), Constants.id("book/page_left_1"), Constants.id("book/page_left_2")};
     private static final Identifier[] RIGHT_PAGES = {Constants.id("book/page_right_0"), Constants.id("book/page_right_1"), Constants.id("book/page_right_2")};
-    private static final int COVER_WIDTH = 320;
-    private static final int COVER_HEIGHT = 240;
+    static final int COVER_WIDTH = 320;
+    static final int COVER_HEIGHT = 240;
     private static final int EDGE = 12;
     private static final int CORNER = 26;
     private static final int LONGEST_FRAME = 50;
@@ -43,11 +45,14 @@ public class BookScreen extends CanvasScreen {
     private static final int TAB_X = -15;
     private static final int TAB_Y = 16;
     static final int CHAPTER_TABS_Y = 24;
-    private static final int CHAPTER_TABS_X = 2 * Page.WIDTH - 3;
+    static final int CHAPTER_TABS_X = 2 * Page.WIDTH - 3;
+    private static final Identifier PENCIL = Constants.id("edit/pencil");
+    private static final int PENCIL_X = 2 * Page.WIDTH - 52;
+    private static final int PENCIL_SHOWN = 20;
     private static final int WHEEL_REST = 200;
     static final int DRAG_START = 3;
     private static final double CLOSEST_GRIP = 0.5;
-    private static final int AWAY = Integer.MIN_VALUE / 2;
+    static final int AWAY = Integer.MIN_VALUE / 2;
 
     private static final Map<String, PageRef> LAST_OPENED = new HashMap<>();
 
@@ -75,7 +80,7 @@ public class BookScreen extends CanvasScreen {
     private float grip;
     private boolean dragged;
     private ItemStack pressedItem = ItemStack.EMPTY;
-    private boolean lookingUp;
+    private boolean comingBack;
     private double wheel;
     private long lastWheel;
 
@@ -100,7 +105,44 @@ public class BookScreen extends CanvasScreen {
     }
 
     static boolean isOpen() {
-        return current() instanceof BookScreen;
+        return current() instanceof BookScreen || current() instanceof EditScreen;
+    }
+
+    String bookId() {
+        return bookId;
+    }
+
+    PageRef shownPage() {
+        return contents.pages().get(turner.target());
+    }
+
+    void edit(EditScreen editing) {
+        comingBack = true;
+        editing.show();
+        comingBack = false;
+    }
+
+    void turnTo(PageRef page) {
+        int spread = contents.find(page);
+        if (spread >= 0) {
+            turner.reset(contents.size(), spread);
+        }
+    }
+
+    static void drawCover(PageCanvas canvas, int width, int height) {
+        canvas.sprite(COVER, (width - COVER_WIDTH) / 2, (height - COVER_HEIGHT) / 2, COVER_WIDTH, COVER_HEIGHT);
+    }
+
+    static void drawPaper(PageCanvas canvas, int spread, boolean right) {
+        canvas.sprite((right ? RIGHT_PAGES : LEFT_PAGES)[spread % 3], 0, 0, Page.WIDTH, Page.HEIGHT);
+    }
+
+    private boolean canEdit() {
+        return minecraft.player.canUseGameMasterBlocks() && !shownPage().chapter().isEmpty();
+    }
+
+    private boolean isOverPencil(double x, double y) {
+        return canEdit() && x >= left + PENCIL_X && x < left + PENCIL_X + 16 && y >= top - PENCIL_SHOWN && y < top;
     }
 
     @Override
@@ -161,7 +203,14 @@ public class BookScreen extends CanvasScreen {
         if (spread < index.size() / 2) {
             return index.get(spread * 2 + side);
         }
-        return spreads.computeIfAbsent(spread, at -> writer().spread(contents.pages().get(at))).get(side);
+        return spreads.computeIfAbsent(spread, at -> {
+            PageRef ref = contents.pages().get(at);
+            List<Page> pages = writer().spread(ref);
+            if (pages.stream().anyMatch(Page::isOverfull)) {
+                Constants.LOG.warn("{}#{} has more on a page than fits", ref.chapter(), ref.spread());
+            }
+            return pages;
+        }).get(side);
     }
 
     @Override
@@ -190,8 +239,16 @@ public class BookScreen extends CanvasScreen {
         boolean still = turner.isStill();
         moments.frame(now, still);
 
-        canvas.sprite(COVER, (width - COVER_WIDTH) / 2, (height - COVER_HEIGHT) / 2, COVER_WIDTH, COVER_HEIGHT);
+        drawCover(canvas, width, height);
         drawTabs(canvas, mouseX, mouseY, false);
+        if (canEdit()) {
+            boolean overPencil = isOverPencil(mouseX, mouseY);
+            canvas.sprite(PENCIL, left + PENCIL_X, top - PENCIL_SHOWN - (overPencil ? 2 : 0), 16, 28);
+            if (overPencil) {
+                canvas.handCursor();
+                canvas.tooltip(Component.translatable("marginalia.edit"));
+            }
+        }
         canvas.push();
         canvas.move(left, top);
         ribbons.draw(canvas, turner.target(), notes.isHeld() ? null : ribbons.at(mouseX - left, mouseY - top));
@@ -261,7 +318,7 @@ public class BookScreen extends CanvasScreen {
     }
 
     private void drawPage(PageCanvas canvas, int spread, boolean right, int mouseX, int mouseY) {
-        canvas.sprite((right ? RIGHT_PAGES : LEFT_PAGES)[spread % 3], 0, 0, Page.WIDTH, Page.HEIGHT);
+        drawPaper(canvas, spread, right);
         page(spread, right).draw(canvas, mouseX, mouseY);
         Component number = Component.literal(String.valueOf(spread * 2 + (right ? 2 : 1)));
         canvas.text(number.getVisualOrderText(), (Page.WIDTH - font.width(number)) / 2, Page.HEIGHT - 15, Ink.ink().faded());
@@ -315,7 +372,9 @@ public class BookScreen extends CanvasScreen {
         String ribbon = ribbons.at(x, y);
         int flagged = notes.flagTarget(turner.target(), x, y);
         String chapter = tabs.at((int) event.x() - left - CHAPTER_TABS_X, (int) event.y() - top - CHAPTER_TABS_Y);
-        if (chapter != null) {
+        if (isOverPencil(event.x(), event.y())) {
+            Services.NETWORK.toServer(new AskToEditPayload());
+        } else if (chapter != null) {
             open(new PageRef(chapter, ""));
         } else if (isOverTab(event.x(), event.y())) {
             open(PageRef.INDEX);
@@ -343,9 +402,9 @@ public class BookScreen extends CanvasScreen {
     private void lookUp(ItemStack item, boolean uses) {
         pressedItem = ItemStack.EMPTY;
         pressed = 0;
-        lookingUp = true;
+        comingBack = true;
         RecipeViewer.show(item, uses);
-        lookingUp = false;
+        comingBack = false;
     }
 
     private ItemStack itemAt(double mouseX, double mouseY) {
@@ -503,13 +562,13 @@ public class BookScreen extends CanvasScreen {
     @Override
     public void removed() {
         editor.close();
-        if (!lookingUp) {
+        if (!comingBack) {
             BookSounds.close();
         }
         if (contents != null) {
             LAST_OPENED.put(bookId, contents.pages().get(turner.target()));
         }
-        if (!lookingUp && minecraft.gameMode != null && minecraft.player.getUseItem().is(ModItems.JOURNAL.get())) {
+        if (!comingBack && minecraft.gameMode != null && minecraft.player.getUseItem().is(ModItems.JOURNAL.get())) {
             minecraft.gameMode.releaseUsingItem(minecraft.player);
         }
     }

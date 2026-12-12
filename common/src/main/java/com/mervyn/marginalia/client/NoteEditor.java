@@ -16,19 +16,15 @@ public class NoteEditor {
 
     private static final Identifier VEIL = Constants.id("book/veil");
     private static final Identifier SHADOW = Constants.id("book/note_shadow");
-    private static final Identifier MARKER = Constants.id("book/marker");
-    private static final Identifier CARET = Constants.id("book/caret");
     private static final int WIDTH = 124;
     private static final int HEIGHT = 92;
     private static final int SIDE = 7;
     private static final int TOP = 11;
-    private static final int LINE = TextBlock.LINE_HEIGHT;
     private static final int CHIP_WIDTH = 20;
     private static final int CHIP_HEIGHT = 16;
     private static final int CHIP_GAP = 25;
     private static final int CHIPS_Y = HEIGHT + 5;
     private static final float LIFT = 110;
-    private static final int BLINK = 500;
 
     private final Font font;
     private final HeldJournal journal;
@@ -57,7 +53,7 @@ public class NoteEditor {
         this.fromX = fromX;
         this.fromY = fromY;
         colour = note.colour();
-        field = new NoteField(font, WIDTH - 2 * SIDE, note.text());
+        field = NoteField.sticky(font, WIDTH - 2 * SIDE, note.text());
         openedAt = Util.getMillis();
         BookSounds.notePeels();
     }
@@ -99,7 +95,7 @@ public class NoteEditor {
         boolean mine = journal.wrote(note);
         canvas.push();
         canvas.move(x + SIDE, y + TOP);
-        drawText(canvas, mine);
+        field.draw(canvas, mine);
         canvas.pop();
         if (!mine) {
             canvas.text(Component.translatable("marginalia.note.writer", note.name()).getVisualOrderText(), x + SIDE, y + HEIGHT - 14, Ink.ink().faded());
@@ -115,24 +111,6 @@ public class NoteEditor {
         }
         if (isOver(mouseX - x, mouseY - y)) {
             canvas.textCursor();
-        }
-    }
-
-    private void drawText(PageCanvas canvas, boolean mine) {
-        String text = field.value();
-        for (int i = 0; i < field.getLineCount(); i++) {
-            int from = field.from(i);
-            int to = field.to(i);
-            int start = Math.clamp(field.selectedFrom(), from, to);
-            int end = Math.clamp(field.selectedTo(), from, to);
-            if (mine && end > start) {
-                canvas.sprite(MARKER, font.width(text.substring(from, start)), i * LINE - 1, font.width(text.substring(start, end)), LINE);
-            }
-            canvas.text(Component.literal(text.substring(from, to)).getVisualOrderText(), 0, i * LINE, Ink.ink().text());
-        }
-        int line = field.getLineAtCursor();
-        if (mine && line >= 0 && (Util.getMillis() - openedAt) / BLINK % 2 == 0) {
-            canvas.sprite(CARET, font.width(text.substring(field.from(line), field.cursor())), line * LINE - 1, 1, LINE);
         }
     }
 
@@ -176,9 +154,7 @@ public class NoteEditor {
     }
 
     private void seek(double x, double y, boolean selecting) {
-        field.setSelecting(selecting);
-        field.seekCursorToPoint(x - SIDE, (y - TOP) * font.lineHeight / LINE);
-        field.setSelecting(false);
+        field.seek(x - SIDE, y - TOP, selecting);
     }
 
     public void key(KeyEvent event) {

@@ -94,7 +94,7 @@ public class TextBlock implements Block {
         return centred ? (Page.TEXT_WIDTH - font.width(lines.get(line))) / 2 : 0;
     }
 
-    public int width() {
+    public int shownWidth() {
         return lines.stream().mapToInt(font::width).max().orElse(0);
     }
 

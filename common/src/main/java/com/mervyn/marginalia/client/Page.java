@@ -6,6 +6,7 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 public class Page {
 
@@ -16,22 +17,54 @@ public class Page {
     private static final int TOP = 13;
     private static final int BOTTOM = HEIGHT - 20;
 
-    private record Placed(Block block, int y) {
+    public record Piece(int widget, Block block, int x, int y) {
+
+        public int left() {
+            return x + block.left();
+        }
+
+        public int right() {
+            return left() + block.width();
+        }
+
+        public int bottom() {
+            return y + block.height();
+        }
+
+        void draw(PageCanvas canvas, int mouseX, int mouseY) {
+            canvas.push();
+            canvas.move(x, y);
+            block.draw(canvas, mouseX - x, mouseY - y);
+            canvas.pop();
+        }
     }
 
-    private final List<Placed> blocks = new ArrayList<>();
+    private final List<Piece> stacked = new ArrayList<>();
+    private final List<Piece> loose = new ArrayList<>();
     private int next = TOP;
     private int bottom = BOTTOM;
 
     public void add(Block block, int gap) {
-        int y = blocks.isEmpty() ? TOP : next + gap;
-        blocks.add(new Placed(block, y));
+        add(block, gap, stacked.size());
+    }
+
+    public void add(Block block, int gap, int widget) {
+        int y = stacked.isEmpty() ? TOP : next + gap;
+        stacked.add(new Piece(widget, block, MARGIN, y));
         next = y + block.height();
+    }
+
+    public void put(Block block, Spot at, int widget) {
+        loose.add(new Piece(widget, block, at.x() - block.left(), at.y()));
     }
 
     public void addAtBottom(Block block) {
         bottom -= block.height();
-        blocks.add(new Placed(block, bottom));
+        stacked.add(new Piece(stacked.size(), block, MARGIN, bottom));
+    }
+
+    public List<Piece> pieces() {
+        return Stream.concat(stacked.stream(), loose.stream()).toList();
     }
 
     public boolean fits(Block block, int gap) {
@@ -43,25 +76,15 @@ public class Page {
     }
 
     public void draw(PageCanvas canvas, int mouseX, int mouseY) {
-        for (Placed placed : blocks) {
-            canvas.push();
-            canvas.move(MARGIN, placed.y);
-            placed.block.draw(canvas, mouseX - MARGIN, mouseY - placed.y);
-            canvas.pop();
-        }
+        pieces().forEach(piece -> piece.draw(canvas, mouseX, mouseY));
     }
 
     public boolean click(int mouseX, int mouseY) {
-        for (Placed placed : blocks) {
-            if (placed.block.click(mouseX - MARGIN, mouseY - placed.y)) {
-                return true;
-            }
-        }
-        return false;
+        return pieces().reversed().stream().anyMatch(piece -> piece.block.click(mouseX - piece.x, mouseY - piece.y));
     }
 
     public ItemStack itemAt(int mouseX, int mouseY) {
-        return blocks.stream().map(placed -> placed.block.itemAt(mouseX - MARGIN, mouseY - placed.y))
+        return pieces().reversed().stream().map(piece -> piece.block.itemAt(mouseX - piece.x, mouseY - piece.y))
                 .filter(item -> !item.isEmpty()).findFirst().orElse(ItemStack.EMPTY);
     }
 }

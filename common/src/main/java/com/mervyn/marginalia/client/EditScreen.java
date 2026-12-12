@@ -1,0 +1,876 @@
+package com.mervyn.marginalia.client;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
+import com.mervyn.marginalia.Constants;
+import com.mervyn.marginalia.core.Chapter;
+import com.mervyn.marginalia.core.Library;
+import com.mervyn.marginalia.core.Note;
+import com.mervyn.marginalia.core.PageRef;
+import com.mervyn.marginalia.core.Spot;
+import com.mervyn.marginalia.core.Spread;
+import com.mervyn.marginalia.core.Widget;
+import com.mervyn.marginalia.data.BookCodecs;
+import com.mervyn.marginalia.editor.Draft;
+import com.mervyn.marginalia.editor.Piece;
+import com.mervyn.marginalia.network.SavePayload;
+import com.mervyn.marginalia.network.SavedPayload;
+import com.mervyn.marginalia.platform.Services;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Util;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+
+public class EditScreen extends CanvasScreen {
+
+    private enum Tool {
+        UNDO, REDO, ADD_PAGE, REMOVE_PAGE, SAVE, CLOSE;
+
+        final Identifier icon = Constants.id("edit/" + name().toLowerCase(Locale.ROOT));
+        final Component label = Component.translatable("marginalia.edit." + name().toLowerCase(Locale.ROOT));
+    }
+
+    private record Shown(Draft.Place place, Piece piece, int x, int y, int width, int height, Page.Piece block, Paper paper) {
+
+        boolean contains(int mouseX, int mouseY) {
+            return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
+        }
+
+        boolean isOverHandle(int mouseX, int mouseY) {
+            return piece.canResize() && Math.abs(mouseX - x - width) <= HANDLE && Math.abs(mouseY - y - height) <= HANDLE;
+        }
+    }
+
+    private record Held(Piece piece, Shown shown, int gripX, int gripY, int fromX, int fromY, boolean resizing, int width, int height) {
+    }
+
+    private static final Identifier PAPER = Constants.id("book/scrap");
+    private static final Identifier FRAME = Constants.id("edit/frame");
+    private static final Identifier FRAME_HOVERED = Constants.id("edit/frame_hovered");
+    private static final Identifier HANDLE_SPRITE = Constants.id("edit/handle");
+    private static final Identifier INSERT = Constants.id("edit/insert");
+    private static final int HANDLE = 4;
+    private static final int ICON = 16;
+    private static final int BUTTON = 22;
+    private static final int GAP = 4;
+    private static final int SMALLEST_PICTURE = 8;
+    private static final int NEW_PICTURE = 64;
+    private static final int MESSAGE_MILLIS = 5000;
+    private static final float OUT_OF_USE = 0.35F;
+
+    private static final Map<String, Draft> DRAFTS = new HashMap<>();
+    private static ClientPacketListener server;
+    private static String saving;
+
+    private final BookScreen book;
+    private final Moments moments = new Moments();
+    private String chapter;
+    private int spread;
+    private ChapterTabs tabs;
+    private int left;
+    private int top;
+    private int revision = -1;
+    private JsonObject drawn;
+    private int drawnSpread;
+    private List<Page> pages = List.of();
+    private List<Shown> shown = List.of();
+    private Component problem;
+    private Component warning;
+    private Component message;
+    private long messageSince;
+    private Draft.Place selected;
+    private EditForm form;
+    private Held held;
+    private boolean moved;
+    private JsonObject copied;
+
+    private EditScreen(BookScreen book, PageRef page) {
+        super(Component.translatable("marginalia.edit"));
+        this.book = book;
+        chapter = page.chapter();
+        for (int i = 0; i < draft().spreads(); i++) {
+            if (draft().spreadId(i).equals(page.spread())) {
+                spread = i;
+            }
+        }
+    }
+
+    public static void open() {
+        if (server != Minecraft.getInstance().getConnection()) {
+            server = Minecraft.getInstance().getConnection();
+            DRAFTS.clear();
+            saving = null;
+        }
+        if (current() instanceof BookScreen book && !book.shownPage().chapter().isEmpty()) {
+            book.edit(new EditScreen(book, book.shownPage()));
+        }
+    }
+
+    public static void receive(SavedPayload payload) {
+        Draft draft = saving == null ? null : DRAFTS.get(saving);
+        if (draft != null && ClientLibrary.source(saving) != null) {
+            draft.rebase(ClientLibrary.source(saving));
+        }
+        saving = null;
+        if (current() instanceof EditScreen screen) {
+            screen.say(payload.message());
+        } else {
+            Minecraft.getInstance().player.sendOverlayMessage(payload.message());
+        }
+        if (payload.worked()) {
+            save();
+        }
+    }
+
+    private Draft draft() {
+        return DRAFTS.computeIfAbsent(chapter, id -> new Draft(ClientLibrary.source(id)));
+    }
+
+    @Override
+    protected void init() {
+        left = width / 2 - Page.WIDTH;
+        top = (height - Page.HEIGHT) / 2;
+    }
+
+    private void refresh() {
+        revision = ClientLibrary.revision();
+        Draft before = DRAFTS.get(chapter);
+        DRAFTS.entrySet().removeIf(entry -> {
+            String source = ClientLibrary.source(entry.getKey());
+            return source == null || entry.getValue().isSaved() && source.hashCode() != entry.getValue().basedOn();
+        });
+        Library library = ClientLibrary.library();
+        if (ClientLibrary.source(chapter) == null || !library.books().containsKey(book.bookId())) {
+            onClose();
+            return;
+        }
+        if (draft() != before) {
+            held = null;
+            select(null);
+        }
+        tabs = new ChapterTabs(library, library.books().get(book.bookId()));
+        drawn = null;
+    }
+
+    private void layOut() {
+        spread = Math.clamp(spread, 0, draft().spreads() - 1);
+        if (selected != null && (selected.spread() != spread || !draft().has(selected))) {
+            select(null);
+        }
+        if (draft().json() == drawn && spread == drawnSpread) {
+            return;
+        }
+        if (!draft().isSaved()) {
+            message = null;
+        }
+        drawn = draft().json();
+        drawnSpread = spread;
+        try {
+            Chapter parsed = BookCodecs.chapter(drawn);
+            Map<String, Chapter> chapters = new HashMap<>(ClientLibrary.library().chapters());
+            chapters.put(chapter, parsed);
+            Library library = new Library(ClientLibrary.library().books(), chapters);
+            Spread shownSpread = parsed.spreads().get(spread);
+            PageRef ref = new PageRef(chapter, shownSpread.id());
+            pages = new PageWriter(font, library, moments, target -> {
+            }).spread(ref);
+            shown = new ArrayList<>();
+            lay(ref, shownSpread.left(), false);
+            lay(ref, shownSpread.right(), true);
+            problem = null;
+            warning = warning(shownSpread);
+        } catch (Exception e) {
+            problem = Component.literal(String.valueOf(e.getMessage()).split("; missed input|\n")[0]);
+        }
+    }
+
+    private Component warning(Spread spread) {
+        ResourceManager files = minecraft.getResourceManager();
+        return Stream.concat(spread.left().stream(), spread.right().stream()).flatMap(EditScreen::pictures)
+                .filter(picture -> files.getResource(Identifier.parse(picture)).isEmpty()).findFirst()
+                .map(picture -> Component.translatable("marginalia.edit.no_picture", picture))
+                .orElse(pages.stream().anyMatch(Page::isOverfull) ? Component.translatable("marginalia.edit.too_full") : null);
+    }
+
+    private static Stream<String> pictures(Widget widget) {
+        return switch (widget) {
+            case Widget.Image image -> Stream.concat(Stream.of(image.texture()), image.coloured().stream());
+            case Widget.Note note -> note.picture().map(Widget.Picture::texture).stream();
+            default -> Stream.empty();
+        };
+    }
+
+    private void lay(PageRef ref, List<Widget> widgets, boolean right) {
+        int side = right ? Page.WIDTH : 0;
+        for (Page.Piece block : pages.get(right ? 1 : 0).pieces()) {
+            Draft.Place place = new Draft.Place(spread, right, block.widget());
+            shown.add(new Shown(place, Piece.of(draft().widget(place)), side + block.left(), block.y(), block.block().width(), block.block().height(), block, null));
+        }
+        for (int i = 0; i < widgets.size(); i++) {
+            if (widgets.get(i) instanceof Widget.Note note) {
+                Paper paper = new Paper(font, note, Library.noteKey(ref, note.id()), ref, right, null, target -> {
+                });
+                shown.add(new Shown(new Draft.Place(spread, right, i), Piece.NOTE, side + paper.spot().x(), paper.spot().y(), paper.width(), paper.height(), null, paper));
+            }
+        }
+    }
+
+    private Shown at(int x, int y) {
+        return shown.reversed().stream().filter(piece -> draft().has(piece.place) && piece.contains(x, y)).findFirst().orElse(null);
+    }
+
+    private Shown selectedPiece() {
+        return selected == null ? null : shown.stream().filter(piece -> piece.place.equals(selected)).findFirst().orElse(null);
+    }
+
+    private void select(Draft.Place place) {
+        if (place != null && place.equals(selected)) {
+            return;
+        }
+        if (form != null) {
+            form.finish();
+        }
+        selected = place;
+        form = place == null ? null : new EditForm(font, draft(), place);
+    }
+
+    private int coverLeft() {
+        return (width - BookScreen.COVER_WIDTH) / 2;
+    }
+
+    private int labelRoom() {
+        int widest = IntStream.range(0, Piece.values().length).map(i -> font.width(label(Piece.values()[i]))).max().orElse(0);
+        return coverLeft() >= BUTTON + widest + 3 * GAP ? widest + GAP : 0;
+    }
+
+    private static Component label(Piece piece) {
+        return Component.translatable("marginalia.edit.piece." + piece.type());
+    }
+
+    private int trayX() {
+        return Math.max(1, coverLeft() - BUTTON - labelRoom() - 2 * GAP);
+    }
+
+    private int trayY(int index) {
+        int count = Piece.values().length;
+        return (height - count * BUTTON) / 2 + index * BUTTON;
+    }
+
+    private Piece trayAt(double x, double y) {
+        for (Piece piece : Piece.values()) {
+            if (x >= trayX() && x < trayX() + BUTTON + labelRoom() && y >= trayY(piece.ordinal()) && y < trayY(piece.ordinal()) + BUTTON - 1) {
+                return piece;
+            }
+        }
+        return null;
+    }
+
+    private int toolsX() {
+        return (width - Tool.values().length * BUTTON) / 2;
+    }
+
+    private int toolsY() {
+        return Math.min(height - BUTTON - 1, (height + BookScreen.COVER_HEIGHT) / 2 + GAP);
+    }
+
+    private Tool toolAt(double x, double y) {
+        int index = Math.floorDiv((int) x - toolsX(), BUTTON);
+        return y >= toolsY() && y < toolsY() + BUTTON && index >= 0 && index < Tool.values().length ? Tool.values()[index] : null;
+    }
+
+    private int formX() {
+        int beside = coverLeft() + BookScreen.COVER_WIDTH + GAP;
+        return beside + EditForm.WIDTH <= width ? beside : left + (selected.right() ? 0 : Page.WIDTH) + (Page.WIDTH - EditForm.WIDTH) / 2;
+    }
+
+    private int formRoom() {
+        return height - 2 * GAP;
+    }
+
+    private int formY() {
+        return Math.max(GAP, (height - form.height()) / 2);
+    }
+
+    private boolean isOverForm(double x, double y) {
+        int insideX = (int) x - (form == null ? 0 : formX());
+        int insideY = (int) y - (form == null ? 0 : formY());
+        return form != null && held == null && (form.contains(insideX, insideY, formRoom()) || form.isOverHints(insideX, insideY));
+    }
+
+    private boolean canUse(Piece piece) {
+        return piece != Piece.QUEST || !unusedQuests().isEmpty();
+    }
+
+    private List<String> unusedQuests() {
+        Set<String> used = new HashSet<>();
+        draft().json().getAsJsonArray("spreads").forEach(spread -> {
+            for (String side : List.of("left", "right")) {
+                JsonArray page = spread.getAsJsonObject().getAsJsonArray(side);
+                if (page != null) {
+                    page.asList().stream().map(widget -> widget.getAsJsonObject()).filter(widget -> Piece.of(widget) == Piece.QUEST)
+                            .forEach(widget -> used.add(widget.get("quest").getAsString()));
+                }
+            }
+        });
+        return draft().quests().stream().filter(quest -> !used.contains(quest)).toList();
+    }
+
+    private boolean canUse(Tool tool) {
+        return switch (tool) {
+            case UNDO -> draft().canUndo();
+            case REDO -> draft().canRedo();
+            case REMOVE_PAGE -> draft().spreads() > 1;
+            case SAVE -> saving == null && problem == null && DRAFTS.values().stream().anyMatch(draft -> !draft.isSaved());
+            case ADD_PAGE, CLOSE -> true;
+        };
+    }
+
+    @Override
+    protected void draw(PageCanvas canvas, int mouseX, int mouseY) {
+        if (revision != ClientLibrary.revision()) {
+            refresh();
+            if (tabs == null || ClientLibrary.source(chapter) == null) {
+                return;
+            }
+        }
+        layOut();
+        moments.frame(Util.getMillis(), true);
+        BookScreen.drawCover(canvas, width, height);
+        boolean covered = isOverForm(mouseX, mouseY) || held != null;
+        int x = covered ? BookScreen.AWAY : mouseX - left;
+        int y = covered ? BookScreen.AWAY : mouseY - top;
+        canvas.push();
+        canvas.move(left, top);
+        drawTabs(canvas, x, y, false);
+        for (int side = 0; side < 2 && side < pages.size(); side++) {
+            canvas.push();
+            canvas.move(side * Page.WIDTH, 0);
+            BookScreen.drawPaper(canvas, spread, side == 1);
+            pages.get(side).pieces().stream().filter(piece -> !isLifted(piece)).forEach(piece -> piece.draw(canvas, BookScreen.AWAY, BookScreen.AWAY));
+            canvas.pop();
+        }
+        drawTabs(canvas, x, y, true);
+        shown.stream().filter(piece -> piece.paper != null && !(isLifting() && held.shown == piece))
+                .forEach(piece -> piece.paper.draw(canvas, piece.x, piece.y, BookScreen.AWAY, BookScreen.AWAY, 0));
+        if (!isLifting()) {
+            drawFrames(canvas, x, y);
+        }
+        if (held != null) {
+            drawHeld(canvas, mouseX - left, mouseY - top);
+        }
+        canvas.pop();
+        drawTray(canvas, covered ? BookScreen.AWAY : mouseX, mouseY);
+        drawTools(canvas, covered ? BookScreen.AWAY : mouseX, mouseY);
+        if (form != null && held == null) {
+            form.draw(canvas, formX(), formY(), formRoom(), mouseX, mouseY);
+        }
+        drawMessage(canvas);
+    }
+
+    private boolean isLifting() {
+        return held != null && moved && !held.resizing;
+    }
+
+    private boolean isLifted(Page.Piece piece) {
+        return isLifting() && held.shown != null && held.shown.block == piece;
+    }
+
+    private void drawTabs(PageCanvas canvas, int x, int y, boolean overPages) {
+        canvas.push();
+        canvas.move(BookScreen.CHAPTER_TABS_X, BookScreen.CHAPTER_TABS_Y);
+        tabs.draw(canvas, x - BookScreen.CHAPTER_TABS_X, y - BookScreen.CHAPTER_TABS_Y, chapter, overPages);
+        canvas.pop();
+    }
+
+    private void drawFrames(PageCanvas canvas, int x, int y) {
+        Shown chosen = selectedPiece();
+        Shown hovered = at(x, y);
+        if (hovered != null && hovered != chosen) {
+            canvas.sprite(FRAME_HOVERED, hovered.x - 2, hovered.y - 2, hovered.width + 4, hovered.height + 4);
+        }
+        if (hovered != null) {
+            canvas.handCursor();
+        }
+        if (chosen != null) {
+            canvas.sprite(FRAME, chosen.x - 2, chosen.y - 2, chosen.width + 4, chosen.height + 4);
+            if (chosen.piece.canResize()) {
+                canvas.sprite(HANDLE_SPRITE, chosen.x + chosen.width - 2, chosen.y + chosen.height - 2, 5, 5);
+                if (chosen.isOverHandle(x, y)) {
+                    canvas.grabCursor();
+                }
+            }
+        }
+    }
+
+    private void drawHeld(PageCanvas canvas, int x, int y) {
+        canvas.grabCursor();
+        if (!isLifting()) {
+            return;
+        }
+        if (!held.piece.isLoose() && isOverBook(x, y)) {
+            canvas.sprite(INSERT, (x >= Page.WIDTH ? Page.WIDTH : 0) + Page.MARGIN, insertY(x, y), Page.TEXT_WIDTH, 3);
+        }
+        int heldX = x - held.gripX;
+        int heldY = y - held.gripY;
+        if (held.shown == null) {
+            canvas.sprite(PAPER, heldX, heldY, BUTTON, BUTTON);
+            canvas.sprite(icon(held.piece), heldX + 3, heldY + 3, ICON, ICON);
+        } else if (held.shown.paper != null) {
+            held.shown.paper.draw(canvas, heldX, heldY, BookScreen.AWAY, BookScreen.AWAY, 2);
+        } else {
+            canvas.push();
+            canvas.move(heldX - held.shown.block.block().left(), heldY);
+            held.shown.block.block().draw(canvas, BookScreen.AWAY, BookScreen.AWAY);
+            canvas.pop();
+        }
+        if (held.shown != null && !isOverBook(x, y)) {
+            canvas.tooltip(Component.translatable("marginalia.note.throw_away"));
+        }
+    }
+
+    private static Identifier icon(Piece piece) {
+        return Constants.id("edit/" + piece.type());
+    }
+
+    private void drawTray(PageCanvas canvas, int mouseX, int mouseY) {
+        Piece hovered = trayAt(mouseX, mouseY);
+        int room = labelRoom();
+        for (Piece piece : Piece.values()) {
+            int x = trayX();
+            int y = trayY(piece.ordinal());
+            float strength = canUse(piece) ? 1 : OUT_OF_USE;
+            canvas.sprite(PAPER, x, y, BUTTON + room, BUTTON, strength);
+            canvas.sprite(icon(piece), x + 3, y + 3 - (piece == hovered ? 1 : 0), ICON, ICON, strength);
+            if (room > 0) {
+                canvas.text(label(piece).getVisualOrderText(), x + BUTTON, y + 7, canUse(piece) ? piece == hovered ? Ink.ink().link() : Ink.ink().text() : Ink.ink().faint());
+            }
+        }
+        if (hovered != null) {
+            canvas.handCursor();
+            canvas.tooltip(canUse(hovered) ? Component.translatable("marginalia.edit.drag", label(hovered)) : Component.translatable("marginalia.edit.no_quests_left"));
+        }
+    }
+
+    private void drawTools(PageCanvas canvas, int mouseX, int mouseY) {
+        canvas.sprite(PAPER, toolsX() - 3, toolsY() - 1, Tool.values().length * BUTTON + 6, BUTTON + 2);
+        Tool hovered = toolAt(mouseX, mouseY);
+        for (Tool tool : Tool.values()) {
+            canvas.sprite(tool.icon, toolsX() + tool.ordinal() * BUTTON + 3, toolsY() + 3 - (tool == hovered && canUse(tool) ? 1 : 0), ICON, ICON, canUse(tool) ? 1 : OUT_OF_USE);
+        }
+        if (hovered != null) {
+            canvas.tooltip(hovered.label);
+            if (canUse(hovered)) {
+                canvas.handCursor();
+            }
+        }
+    }
+
+    private void drawMessage(PageCanvas canvas) {
+        if (message != null && Util.getMillis() - messageSince > MESSAGE_MILLIS) {
+            message = null;
+        }
+        Component text = problem != null ? problem : message != null ? message : warning;
+        if (text == null) {
+            return;
+        }
+        List<FormattedCharSequence> lines = font.split(text, BookScreen.COVER_WIDTH - 40);
+        int widest = lines.stream().mapToInt(font::width).max().orElse(0);
+        int y = 2;
+        canvas.sprite(PAPER, (width - widest) / 2 - 8, y, widest + 16, lines.size() * TextBlock.LINE_HEIGHT + 9);
+        for (int i = 0; i < lines.size(); i++) {
+            canvas.text(lines.get(i), (width - widest) / 2, y + 5 + i * TextBlock.LINE_HEIGHT, text != message ? Ink.ink().link() : Ink.ink().text());
+        }
+    }
+
+    private void say(Component text) {
+        message = text;
+        messageSince = Util.getMillis();
+    }
+
+    private static boolean isOverBook(int x, int y) {
+        return x >= -Spot.OVERHANG && x < 2 * Page.WIDTH + Spot.OVERHANG && y >= 0 && y < Page.HEIGHT;
+    }
+
+    private List<Shown> stack(boolean right) {
+        return shown.stream().filter(piece -> piece.block != null && piece.place.right() == right && draft().has(piece.place) && !draft().widget(piece.place).has("at")).toList();
+    }
+
+    private Shown below(int x, int y) {
+        return stack(x >= Page.WIDTH).stream().filter(piece -> y < piece.y + piece.height / 2).findFirst().orElse(null);
+    }
+
+    private int insertY(int x, int y) {
+        Shown below = below(x, y);
+        List<Shown> stack = stack(x >= Page.WIDTH);
+        return below != null ? below.y - 4 : stack.isEmpty() ? Page.MARGIN : stack.getLast().y + stack.getLast().height + 1;
+    }
+
+    private Draft.Place dropPlace(int x, int y) {
+        boolean right = x >= Page.WIDTH;
+        Shown below = below(x, y);
+        return new Draft.Place(spread, right, below == null ? draft().count(spread, right) : below.place.index());
+    }
+
+    private static JsonArray json(Spot spot) {
+        JsonArray at = new JsonArray();
+        at.add(spot.x());
+        at.add(spot.y());
+        return at;
+    }
+
+    private static Spot keepOn(Piece piece, boolean right, Spot spot, int width, int height) {
+        return piece == Piece.NOTE ? spot.on(right, width, height)
+                : new Spot(Math.clamp(spot.x(), 0, Math.max(0, Page.WIDTH - width)), Math.clamp(spot.y(), 0, Math.max(0, Page.HEIGHT - height)));
+    }
+
+    private JsonObject fresh(Piece piece) {
+        JsonObject widget = new JsonObject();
+        widget.addProperty("type", piece.type());
+        switch (piece) {
+            case HEADING, TEXT -> widget.addProperty("text", Component.translatable("marginalia.edit.new." + piece.type()).getString());
+            case IMAGE -> widget.addProperty("texture", Constants.id("textures/gui/sprites/edit/empty_picture.png").toString());
+            case ITEM -> widget.addProperty("item", "minecraft:compass");
+            case ENTITY -> widget.addProperty("entity", "minecraft:fox");
+            case QUEST -> widget.addProperty("quest", unusedQuests().getFirst());
+            case NOTE -> {
+                Set<String> taken = shown.stream().filter(other -> other.piece == Piece.NOTE).map(other -> draft().widget(other.place).get("id").getAsString()).collect(Collectors.toSet());
+                widget.addProperty("id", IntStream.iterate(1, i -> i + 1).mapToObj(i -> "note_" + i).filter(id -> !taken.contains(id)).findFirst().orElseThrow());
+                widget.addProperty("text", Component.translatable("marginalia.edit.new.note").getString());
+            }
+        }
+        if (piece.canResize()) {
+            widget.addProperty("width", NEW_PICTURE);
+            widget.addProperty("height", NEW_PICTURE);
+        }
+        return widget;
+    }
+
+    private void insert(Draft.Place place, JsonObject widget) {
+        draft().insert(place, widget);
+        layOut();
+        select(new Draft.Place(place.spread(), place.right(), Math.min(place.index(), draft().count(place.spread(), place.right()) - 1)));
+        form.writeFirst();
+        BookSounds.noteSticks();
+    }
+
+    private void drop(int x, int y) {
+        int cornerX = x - held.gripX;
+        int cornerY = y - held.gripY;
+        if (!isOverBook(x, y)) {
+            if (held.shown != null) {
+                draft().remove(held.shown.place);
+                select(null);
+            }
+            return;
+        }
+        if (!held.piece.isLoose()) {
+            Draft.Place to = dropPlace(x, y);
+            if (held.shown == null) {
+                insert(to, fresh(held.piece));
+            } else {
+                reselect(draft().move(held.shown.place, to));
+            }
+            return;
+        }
+        int width = held.shown == null ? BUTTON : held.shown.width;
+        int height = held.shown == null ? BUTTON : held.shown.height;
+        boolean right = cornerX + width / 2 >= Page.WIDTH;
+        Spot spot = keepOn(held.piece, right, new Spot(cornerX - (right ? Page.WIDTH : 0), cornerY), width, height);
+        if (held.shown == null) {
+            JsonObject widget = fresh(held.piece);
+            int size = held.piece == Piece.NOTE ? Note.HEIGHT : NEW_PICTURE;
+            widget.add("at", json(keepOn(held.piece, right, new Spot(x - (right ? Page.WIDTH : 0) - size / 2, y - size / 2), size, size)));
+            insert(new Draft.Place(spread, right, draft().count(spread, right)), widget);
+        } else if (right == held.shown.place.right()) {
+            draft().set(held.shown.place, "at", json(spot));
+            draft().endStep();
+        } else {
+            reselect(draft().move(held.shown.place, new Draft.Place(spread, right, draft().count(spread, right)), json(spot)));
+        }
+        BookSounds.noteSticks();
+    }
+
+    private void reselect(Draft.Place place) {
+        select(null);
+        select(place);
+    }
+
+    private void stretch(int x, int y) {
+        Shown piece = held.shown;
+        int across = (x - held.fromX) * (draft().widget(piece.place).has("at") ? 1 : 2);
+        int width = Math.clamp(held.width + across, SMALLEST_PICTURE, Spot.TEXT_WIDTH);
+        int height = Math.clamp(held.height + y - held.fromY, SMALLEST_PICTURE, Page.HEIGHT);
+        if (held.piece.keepsShape()) {
+            height = Math.clamp(Math.round((float) width * held.height / held.width), 1, Page.HEIGHT);
+        }
+        JsonObject widget = draft().widget(piece.place);
+        widget.add("width", new JsonPrimitive(width));
+        widget.add("height", new JsonPrimitive(height));
+        draft().replace(piece.place, held, widget);
+    }
+
+    private void use(Tool tool) {
+        if (!canUse(tool)) {
+            return;
+        }
+        if (form != null) {
+            form.finish();
+        }
+        switch (tool) {
+            case UNDO -> draft().undo();
+            case REDO -> draft().redo();
+            case ADD_PAGE -> {
+                draft().addSpread(spread + 1);
+                turnTo(spread + 1);
+            }
+            case REMOVE_PAGE -> {
+                select(null);
+                draft().removeSpread(spread);
+                BookSounds.pageTurn();
+            }
+            case SAVE -> save();
+            case CLOSE -> onClose();
+        }
+        if (tool == Tool.UNDO || tool == Tool.REDO) {
+            select(null);
+        }
+    }
+
+    private static void save() {
+        saving = DRAFTS.entrySet().stream().filter(entry -> !entry.getValue().isSaved()).map(Map.Entry::getKey).findFirst().orElse(null);
+        if (saving != null) {
+            Draft draft = DRAFTS.get(saving);
+            SavePayload.split(saving, draft.basedOn(), draft.json().toString()).forEach(Services.NETWORK::toServer);
+        }
+    }
+
+    private void turnTo(int to) {
+        if (to >= 0 && to < draft().spreads() && to != spread) {
+            select(null);
+            spread = to;
+            BookSounds.pageTurn();
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
+            return super.mouseClicked(event, doubleClick);
+        }
+        if (isOverForm(event.x(), event.y())) {
+            form.click((int) event.x() - formX(), (int) event.y() - formY(), event.hasShiftDown());
+            return true;
+        }
+        if (form != null) {
+            form.finish();
+        }
+        layOut();
+        int x = (int) event.x() - left;
+        int y = (int) event.y() - top;
+        Tool tool = toolAt(event.x(), event.y());
+        Piece fresh = trayAt(event.x(), event.y());
+        String tab = tabs.at(x - BookScreen.CHAPTER_TABS_X, y - BookScreen.CHAPTER_TABS_Y);
+        Shown chosen = selectedPiece();
+        Shown pressed = chosen != null && chosen.isOverHandle(x, y) ? chosen : at(x, y);
+        if (tool != null) {
+            use(tool);
+        } else if (fresh != null) {
+            if (canUse(fresh)) {
+                hold(new Held(fresh, null, BUTTON / 2, BUTTON / 2, x, y, false, 0, 0));
+            }
+        } else if (tab != null) {
+            select(null);
+            chapter = tab;
+            spread = 0;
+            drawn = null;
+            BookSounds.pageTurn();
+        } else if (pressed != null) {
+            boolean resizing = problem == null && pressed == chosen && pressed.isOverHandle(x, y);
+            select(pressed.place);
+            JsonObject widget = draft().widget(pressed.place);
+            hold(new Held(pressed.piece, pressed, x - pressed.x, y - pressed.y, x, y, resizing,
+                    resizing ? widget.get("width").getAsInt() : 0, resizing ? widget.get("height").getAsInt() : 0));
+        } else {
+            select(null);
+        }
+        return true;
+    }
+
+    private void hold(Held held) {
+        this.held = held;
+        moved = false;
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (held == null) {
+            if (form != null && form.isTyping()) {
+                form.drag((int) event.x() - formX(), (int) event.y() - formY());
+            }
+            return true;
+        }
+        int x = (int) event.x() - left;
+        int y = (int) event.y() - top;
+        moved |= Math.max(Math.abs(x - held.fromX), Math.abs(y - held.fromY)) >= BookScreen.DRAG_START;
+        if (moved && held.resizing) {
+            stretch(x, y);
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (held == null) {
+            return super.mouseReleased(event);
+        }
+        if (moved && !held.resizing) {
+            drop((int) event.x() - left, (int) event.y() - top);
+        } else if (held.shown == null) {
+            say(Component.translatable("marginalia.edit.drag", label(held.piece)));
+        }
+        draft().endStep();
+        held = null;
+        return true;
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+        if (isOverForm(x, y)) {
+            form.scroll(scrollY);
+        } else if (held == null) {
+            turnTo(spread - (int) Math.signum(scrollY));
+        }
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (held != null) {
+            return true;
+        }
+        if (event.hasControlDownWithQuirk() && shortcut(event)) {
+            return true;
+        }
+        if (form != null && form.isTyping()) {
+            form.key(event);
+            return true;
+        }
+        switch (event.key()) {
+            case InputConstants.KEY_ESCAPE -> {
+                if (selected != null) {
+                    select(null);
+                } else {
+                    onClose();
+                }
+            }
+            case InputConstants.KEY_DELETE, InputConstants.KEY_BACKSPACE -> {
+                if (selected != null) {
+                    draft().remove(selected);
+                    select(null);
+                }
+            }
+            case InputConstants.KEY_LEFT -> nudge(-1, 0);
+            case InputConstants.KEY_RIGHT -> nudge(1, 0);
+            case InputConstants.KEY_UP -> nudge(0, -1);
+            case InputConstants.KEY_DOWN -> nudge(0, 1);
+            case InputConstants.KEY_PAGEUP -> turnTo(spread - 1);
+            case InputConstants.KEY_PAGEDOWN -> turnTo(spread + 1);
+            default -> {
+                return super.keyPressed(event);
+            }
+        }
+        return true;
+    }
+
+    private boolean shortcut(KeyEvent event) {
+        boolean typing = form != null && form.isTyping();
+        switch (event.key()) {
+            case InputConstants.KEY_Z -> use(event.hasShiftDown() ? Tool.REDO : Tool.UNDO);
+            case InputConstants.KEY_Y -> use(Tool.REDO);
+            case InputConstants.KEY_S -> use(Tool.SAVE);
+            case InputConstants.KEY_C, InputConstants.KEY_X -> {
+                if (typing || selected == null) {
+                    return false;
+                }
+                copied = draft().widget(selected);
+                if (event.key() == InputConstants.KEY_X) {
+                    draft().remove(selected);
+                    select(null);
+                }
+            }
+            case InputConstants.KEY_V -> {
+                if (typing || copied == null) {
+                    return false;
+                }
+                paste();
+            }
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void paste() {
+        JsonObject widget = copied.deepCopy();
+        if (widget.has("id")) {
+            widget.add("id", fresh(Piece.NOTE).get("id"));
+        }
+        boolean right = selected != null && selected.right();
+        insert(new Draft.Place(spread, right, selected == null ? draft().count(spread, right) : selected.index() + 1), widget);
+    }
+
+    private void nudge(int x, int y) {
+        Shown piece = selectedPiece();
+        if (piece == null) {
+            turnTo(spread + x);
+        } else if (draft().widget(piece.place).has("at")) {
+            int side = piece.place.right() ? Page.WIDTH : 0;
+            draft().set(piece.place, "at", json(keepOn(piece.piece, piece.place.right(), new Spot(piece.x - side + x, piece.y + y), piece.width, piece.height)));
+        }
+    }
+
+    @Override
+    public boolean charTyped(CharacterEvent event) {
+        if (form != null && form.isTyping()) {
+            form.type(event);
+        }
+        return true;
+    }
+
+    @Override
+    public void onClose() {
+        PageRef page = ClientLibrary.source(chapter) == null ? PageRef.INDEX : new PageRef(chapter, draft().spreadId(Math.min(spread, draft().spreads() - 1)));
+        book.show();
+        book.turnTo(page);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    @Override
+    public boolean isInGameUi() {
+        return true;
+    }
+}

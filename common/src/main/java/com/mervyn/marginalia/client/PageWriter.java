@@ -1,12 +1,12 @@
 package com.mervyn.marginalia.client;
 
-import com.mervyn.marginalia.Constants;
 import com.mervyn.marginalia.core.Book;
 import com.mervyn.marginalia.core.Chapter;
 import com.mervyn.marginalia.core.Library;
 import com.mervyn.marginalia.core.PageRef;
 import com.mervyn.marginalia.core.Quest;
 import com.mervyn.marginalia.core.QuestProgress;
+import com.mervyn.marginalia.core.Spot;
 import com.mervyn.marginalia.core.Spread;
 import com.mervyn.marginalia.core.Widget;
 import net.minecraft.client.gui.Font;
@@ -100,7 +100,7 @@ public class PageWriter {
     public List<Page> spread(PageRef ref) {
         Chapter chapter = library.chapters().get(ref.chapter());
         Spread spread = chapter.spreads().stream().filter(candidate -> candidate.id().equals(ref.spread())).findFirst().orElseThrow();
-        return List.of(page(ref, chapter, spread, spread.left(), "left"), page(ref, chapter, spread, spread.right(), "right"));
+        return List.of(page(ref, chapter, spread, spread.left()), page(ref, chapter, spread, spread.right()));
     }
 
     private void openQuest(String quest) {
@@ -126,9 +126,10 @@ public class PageWriter {
         return new SketchBlock(font, sketch, moments, Library.questId(ref.chapter(), quest), chapter.quests().get(quest));
     }
 
-    private Page page(PageRef ref, Chapter chapter, Spread spread, List<Widget> widgets, String side) {
+    private Page page(PageRef ref, Chapter chapter, Spread spread, List<Widget> widgets) {
         Page page = new Page();
-        for (Widget widget : widgets) {
+        for (int i = 0; i < widgets.size(); i++) {
+            Widget widget = widgets.get(i);
             Block block = switch (widget) {
                 case Widget.Heading heading -> new HeadingBlock(font, TextBlock.styled(heading.text()));
                 case Widget.Text text -> new TextBlock(font, TextBlock.styled(text.text()), Page.TEXT_WIDTH, Ink.ink().text(), false,
@@ -140,12 +141,16 @@ public class PageWriter {
                         : null;
                 case Widget.Note note -> null;
             };
-            if (block != null) {
-                page.add(block, 6);
+            Optional<Spot> at = switch (widget) {
+                case Widget.Image image -> image.at();
+                case Widget.Sketch sketch -> sketch.at();
+                default -> Optional.empty();
+            };
+            if (at.isPresent()) {
+                page.put(block, at.get(), i);
+            } else if (block != null) {
+                page.add(block, 6, i);
             }
-        }
-        if (page.isOverfull()) {
-            Constants.LOG.warn("The {} page of {}#{} has more on it than fits", side, ref.chapter(), ref.spread());
         }
         return page;
     }

@@ -44,6 +44,20 @@ public class ImageBlock implements Block {
         this.quest = quest;
     }
 
+    private int paper() {
+        return Math.max(width, caption == null ? 0 : caption.shownWidth());
+    }
+
+    @Override
+    public int left() {
+        return (Page.TEXT_WIDTH - width()) / 2;
+    }
+
+    @Override
+    public int width() {
+        return paper() + (taped ? 2 * SIDE : 0);
+    }
+
     private int captionY() {
         return top + height + 3;
     }
@@ -57,11 +71,9 @@ public class ImageBlock implements Block {
     public void draw(PageCanvas canvas, int mouseX, int mouseY) {
         int x = (Page.TEXT_WIDTH - width) / 2;
         if (taped) {
-            int paper = Math.max(width, caption == null ? 0 : caption.width());
-            int left = (Page.TEXT_WIDTH - paper) / 2;
-            canvas.sprite(SCRAP, left - SIDE, 0, paper + 2 * SIDE, height());
-            canvas.sprite(TAPE_LEFT, left - SIDE - 6, -4, 24, 10);
-            canvas.sprite(TAPE_RIGHT, left + paper + SIDE - 18, -4, 24, 10);
+            canvas.sprite(SCRAP, left(), 0, width(), height());
+            canvas.sprite(TAPE_LEFT, left() - 6, -4, 24, 10);
+            canvas.sprite(TAPE_RIGHT, left() + width() - 18, -4, 24, 10);
         }
         if (isReady()) {
             canvas.picture(texture, x, top, width, height);
