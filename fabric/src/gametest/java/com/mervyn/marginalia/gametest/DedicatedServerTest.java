@@ -2,6 +2,10 @@ package com.mervyn.marginalia.gametest;
 
 import com.mervyn.marginalia.client.BookScreen;
 import com.mervyn.marginalia.client.ClientLibrary;
+import com.mervyn.marginalia.data.BookFiles;
+import com.mervyn.marginalia.network.AskToEditPayload;
+import com.mervyn.marginalia.network.SavePayload;
+import com.mervyn.marginalia.platform.Services;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -16,6 +20,7 @@ import static com.mervyn.marginalia.gametest.BookScreenTest.hover;
 
 public class DedicatedServerTest implements FabricClientGameTest {
 
+    private static final String CHAPTER = "fieldnotes:journal/first_steps";
     private static final String LOGS = "fieldnotes:journal/first_steps#gather_logs";
 
     @Override
@@ -25,6 +30,17 @@ public class DedicatedServerTest implements FabricClientGameTest {
         }
         try (TestDedicatedServerContext server = context.worldBuilder().createServer();
              TestServerConnection connection = server.connect()) {
+            server.runCommand("op @a");
+            server.runCommand("gamemode creative @a");
+            context.waitFor(minecraft -> minecraft.player.canUseGameMasterBlocks());
+            String before = context.computeOnClient(minecraft -> ClientLibrary.source(CHAPTER));
+            context.runOnClient(minecraft -> {
+                Services.NETWORK.toServer(new AskToEditPayload());
+                SavePayload.split(CHAPTER, before.hashCode(), before.replace("\"spreads\"", "\"extra\":1,\"spreads\"")).forEach(Services.NETWORK::toServer);
+            });
+            context.waitTicks(20);
+            check("a server has to allow editing first", server.computeOnServer(running -> BookFiles.loaded().chapters().get(CHAPTER).equals(before)));
+            check("the editor stays shut", context.computeOnClient(minecraft -> minecraft.screen == null));
             check("this is a dedicated server", server.computeOnServer(running -> running.isDedicatedServer()));
             check("progress starts empty", context.computeOnClient(minecraft -> !ClientLibrary.progress(LOGS).complete()));
             server.runCommand("gamemode survival @a");
