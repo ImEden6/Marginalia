@@ -160,6 +160,10 @@ public class BookCodecs {
         return BOOK.parse(JsonOps.INSTANCE, json).getOrThrow();
     }
 
+    public static Quest quest(JsonObject json) {
+        return QUEST.parse(JsonOps.INSTANCE, json).getOrThrow();
+    }
+
     public static Chapter chapter(JsonObject json) {
         return CHAPTER.parse(JsonOps.INSTANCE, json).getOrThrow();
     }

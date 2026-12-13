@@ -126,6 +126,9 @@ public record Library(Map<String, Book> books, Map<String, Chapter> chapters) {
                 requires(quest).stream()
                         .filter(required -> quest(required) == null)
                         .forEach(required -> problems.add("quest " + quest + " requires " + required + ", which does not exist"));
+                if (chapter.quests().get(name).objectives().isEmpty()) {
+                    problems.add("quest " + quest + " has nothing to do, so it finishes by itself");
+                }
                 if (needsItself(quest)) {
                     problems.add("quest " + quest + " can never unlock, because it requires itself further down the line");
                 }

@@ -35,7 +35,7 @@ public class BookScreen extends CanvasScreen {
     private static final Identifier TAB_HOVERED = Constants.id("book/tab_index_hovered");
     private static final Identifier[] LEFT_PAGES = {Constants.id("book/page_left_0"), Constants.id("book/page_left_1"), Constants.id("book/page_left_2")};
     private static final Identifier[] RIGHT_PAGES = {Constants.id("book/page_right_0"), Constants.id("book/page_right_1"), Constants.id("book/page_right_2")};
-    static final int COVER_WIDTH = 320;
+    public static final int COVER_WIDTH = 320;
     static final int COVER_HEIGHT = 240;
     private static final int EDGE = 12;
     private static final int CORNER = 26;

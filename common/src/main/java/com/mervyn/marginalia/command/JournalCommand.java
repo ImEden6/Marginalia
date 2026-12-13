@@ -3,6 +3,7 @@ package com.mervyn.marginalia.command;
 import com.mervyn.marginalia.core.Library;
 import com.mervyn.marginalia.data.BookFiles;
 import com.mervyn.marginalia.item.JournalItem;
+import com.mervyn.marginalia.quest.LocationObjective;
 import com.mervyn.marginalia.quest.Pockets;
 import com.mervyn.marginalia.quest.QuestEvents;
 import com.mojang.brigadier.CommandDispatcher;
@@ -19,6 +20,7 @@ import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -71,7 +73,8 @@ public class JournalCommand {
     }
 
     private static int check(CommandContext<CommandSourceStack> context) {
-        List<String> problems = BookFiles.loaded().problems();
+        List<String> problems = new ArrayList<>(BookFiles.loaded().problems());
+        problems.addAll(LocationObjective.problems(BookFiles.loaded().library(), context.getSource().getServer()));
         problems.forEach(problem -> context.getSource().sendFailure(Component.literal(problem)));
         if (problems.isEmpty()) {
             context.getSource().sendSuccess(() -> Component.translatable("marginalia.command.no_problems"), false);

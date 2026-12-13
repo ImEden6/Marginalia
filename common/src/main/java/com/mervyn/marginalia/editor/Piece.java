@@ -1,29 +1,26 @@
 package com.mervyn.marginalia.editor;
 
 import com.google.gson.JsonObject;
+import com.mervyn.marginalia.editor.Field.Input;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
+import static com.mervyn.marginalia.editor.Field.may;
+import static com.mervyn.marginalia.editor.Field.must;
+
 public enum Piece {
-    HEADING(false, false, new Field("text", Input.LINE)),
-    TEXT(false, false, new Field("text", Input.WORDS)),
-    IMAGE(true, true, new Field("texture", Input.PICTURE), new Field("coloured", Input.PICTURE), new Field("caption", Input.LINE), new Field("quest", Input.QUEST),
-            new Field("width", Input.NUMBER), new Field("height", Input.NUMBER), new Field("taped", Input.TAPED), new Field("at", Input.STACKED)),
-    ITEM(true, false, new Field("item", Input.ITEM), new Field("caption", Input.LINE), new Field("quest", Input.QUEST),
-            new Field("width", Input.NUMBER), new Field("height", Input.NUMBER), new Field("taped", Input.TAPED), new Field("at", Input.STACKED)),
-    ENTITY(true, false, new Field("entity", Input.ENTITY), new Field("caption", Input.LINE), new Field("quest", Input.QUEST), new Field("turn", Input.NUMBER),
-            new Field("width", Input.NUMBER), new Field("height", Input.NUMBER), new Field("taped", Input.TAPED), new Field("at", Input.STACKED)),
-    QUEST(false, false, new Field("quest", Input.QUEST)),
-    NOTE(true, false, new Field("text", Input.WORDS), new Field("colour", Input.COLOUR), new Field("picture", Input.NOTE_PICTURE), new Field("width", Input.NUMBER));
-
-    public enum Input {
-        LINE, WORDS, NUMBER, TAPED, STACKED, COLOUR, ITEM, ENTITY, PICTURE, NOTE_PICTURE, QUEST
-    }
-
-    public record Field(String name, Input input) {
-    }
+    HEADING(false, false, must(Input.LINE, "text")),
+    TEXT(false, false, must(Input.WORDS, "text")),
+    IMAGE(true, true, must(Input.PICTURE, "texture"), may(Input.PICTURE, "coloured"), may(Input.LINE, "caption"), may(Input.QUEST, "quest"),
+            may(Input.NUMBER, "width"), may(Input.NUMBER, "height"), may(Input.TAPED, "taped"), may(Input.STACKED, "at")),
+    ITEM(true, false, must(Input.ITEM, "item"), may(Input.LINE, "caption"), may(Input.QUEST, "quest"),
+            may(Input.NUMBER, "width"), may(Input.NUMBER, "height"), may(Input.TAPED, "taped"), may(Input.STACKED, "at")),
+    ENTITY(true, false, must(Input.ENTITY, "entity"), may(Input.LINE, "caption"), may(Input.QUEST, "quest"), may(Input.NUMBER, "turn"),
+            may(Input.NUMBER, "width"), may(Input.NUMBER, "height"), may(Input.TAPED, "taped"), may(Input.STACKED, "at")),
+    QUEST(false, false, must(Input.LINE, "title"), may(Input.ENTRIES, Entry.OBJECTIVES), may(Input.ENTRIES, Entry.REWARDS), may(Input.QUESTS, "requires"), must(Input.NAME, "name")),
+    NOTE(true, false, may(Input.WORDS, "text"), may(Input.COLOUR, "colour"), may(Input.NOTE_PICTURE, "picture"), may(Input.NUMBER, "width"));
 
     private final boolean loose;
     private final boolean keepsShape;

@@ -13,6 +13,7 @@ import com.mervyn.marginalia.core.Spread;
 import com.mervyn.marginalia.core.Widget;
 import com.mervyn.marginalia.data.BookCodecs;
 import com.mervyn.marginalia.editor.Draft;
+import com.mervyn.marginalia.editor.Entry;
 import com.mervyn.marginalia.editor.Piece;
 import com.mervyn.marginalia.network.SavePayload;
 import com.mervyn.marginalia.network.SavedPayload;
@@ -79,7 +80,7 @@ public class EditScreen extends CanvasScreen {
     private static final int DROPPED_HEIGHT = Page.HEIGHT / 2;
     private static final int FAN = 8;
     private static final int MESSAGE_MILLIS = 5000;
-    private static final float OUT_OF_USE = 0.35F;
+    static final float OUT_OF_USE = 0.35F;
 
     private static final Map<String, Draft> DRAFTS = new HashMap<>();
     private static ClientPacketListener server;
@@ -97,6 +98,7 @@ public class EditScreen extends CanvasScreen {
     private int drawnSpread;
     private List<Page> pages = List.of();
     private List<Shown> shown = List.of();
+    private Set<String> knownProblems = Set.of();
     private Component problem;
     private Component warning;
     private Component message;
@@ -106,6 +108,8 @@ public class EditScreen extends CanvasScreen {
     private Held held;
     private boolean moved;
     private JsonObject copied;
+    private JsonObject copiedQuest;
+    private String cutFrom;
 
     private EditScreen(BookScreen book, PageRef page) {
         super(Component.translatable("marginalia.edit"));
@@ -172,6 +176,7 @@ public class EditScreen extends CanvasScreen {
             select(null);
         }
         tabs = new ChapterTabs(library, library.books().get(book.bookId()));
+        knownProblems = Set.copyOf(library.problems());
         drawn = null;
     }
 
@@ -192,6 +197,8 @@ public class EditScreen extends CanvasScreen {
             Chapter parsed = BookCodecs.chapter(drawn);
             Map<String, Chapter> chapters = new HashMap<>(ClientLibrary.library().chapters());
             chapters.put(chapter, parsed);
+            List<String> problems = new Library(ClientLibrary.library().books(), Map.copyOf(chapters)).problems();
+            chapters.put(chapter, parsed.unlocked());
             Library library = new Library(ClientLibrary.library().books(), chapters);
             Spread shownSpread = parsed.spreads().get(spread);
             PageRef ref = new PageRef(chapter, shownSpread.id());
@@ -201,18 +208,20 @@ public class EditScreen extends CanvasScreen {
             lay(ref, shownSpread.left(), false);
             lay(ref, shownSpread.right(), true);
             problem = null;
-            warning = warning(shownSpread);
+            warning = warning(shownSpread, problems);
         } catch (Exception e) {
-            problem = Component.literal(String.valueOf(e.getMessage()).split("; missed input|\n")[0]);
+            problem = Component.literal(String.valueOf(e.getMessage()).split(";? missed input|\n")[0]);
         }
     }
 
-    private Component warning(Spread spread) {
+    private Component warning(Spread spread, List<String> problems) {
         ResourceManager files = minecraft.getResourceManager();
         return Stream.concat(spread.left().stream(), spread.right().stream()).flatMap(EditScreen::pictures)
                 .filter(picture -> files.getResource(Identifier.parse(picture)).isEmpty()).findFirst()
                 .map(picture -> Component.translatable("marginalia.edit.no_picture", picture))
-                .orElse(pages.stream().anyMatch(Page::isOverfull) ? Component.translatable("marginalia.edit.too_full") : null);
+                .or(() -> pages.stream().filter(Page::isOverfull).findFirst().map(page -> Component.translatable("marginalia.edit.too_full")))
+                .or(() -> problems.stream().filter(problem -> !knownProblems.contains(problem)).findFirst().map(Component::literal))
+                .orElse(null);
     }
 
     private static Stream<String> pictures(Widget widget) {
@@ -254,7 +263,7 @@ public class EditScreen extends CanvasScreen {
             form.finish();
         }
         selected = place;
-        form = place == null ? null : new EditForm(font, draft(), place);
+        form = place == null ? null : EditForm.of(font, draft(), chapter, place);
     }
 
     private int coverLeft() {
@@ -318,24 +327,6 @@ public class EditScreen extends CanvasScreen {
         int insideX = (int) x - (form == null ? 0 : formX());
         int insideY = (int) y - (form == null ? 0 : formY());
         return form != null && held == null && (form.contains(insideX, insideY, formRoom()) || form.isOverHints(insideX, insideY));
-    }
-
-    private boolean canUse(Piece piece) {
-        return piece != Piece.QUEST || !unusedQuests().isEmpty();
-    }
-
-    private List<String> unusedQuests() {
-        Set<String> used = new HashSet<>();
-        draft().json().getAsJsonArray("spreads").forEach(spread -> {
-            for (String side : List.of("left", "right")) {
-                JsonArray page = spread.getAsJsonObject().getAsJsonArray(side);
-                if (page != null) {
-                    page.asList().stream().map(widget -> widget.getAsJsonObject()).filter(widget -> Piece.of(widget) == Piece.QUEST)
-                            .forEach(widget -> used.add(widget.get("quest").getAsString()));
-                }
-            }
-        });
-        return draft().quests().stream().filter(quest -> !used.contains(quest)).toList();
     }
 
     private boolean canUse(Tool tool) {
@@ -461,16 +452,15 @@ public class EditScreen extends CanvasScreen {
         for (Piece piece : Piece.values()) {
             int x = trayX();
             int y = trayY(piece.ordinal());
-            float strength = canUse(piece) ? 1 : OUT_OF_USE;
-            canvas.sprite(PAPER, x, y, BUTTON + room, BUTTON, strength);
-            canvas.sprite(icon(piece), x + 3, y + 3 - (piece == hovered ? 1 : 0), ICON, ICON, strength);
+            canvas.sprite(PAPER, x, y, BUTTON + room, BUTTON);
+            canvas.sprite(icon(piece), x + 3, y + 3 - (piece == hovered ? 1 : 0), ICON, ICON);
             if (room > 0) {
-                canvas.text(label(piece).getVisualOrderText(), x + BUTTON, y + 7, canUse(piece) ? piece == hovered ? Ink.ink().link() : Ink.ink().text() : Ink.ink().faint());
+                canvas.text(label(piece).getVisualOrderText(), x + BUTTON, y + 7, piece == hovered ? Ink.ink().link() : Ink.ink().text());
             }
         }
         if (hovered != null) {
             canvas.handCursor();
-            canvas.tooltip(canUse(hovered) ? Component.translatable("marginalia.edit.drag", label(hovered)) : Component.translatable("marginalia.edit.no_quests_left"));
+            canvas.tooltip(Component.translatable("marginalia.edit.drag", label(hovered)));
         }
     }
 
@@ -554,7 +544,7 @@ public class EditScreen extends CanvasScreen {
             case IMAGE -> widget.addProperty("texture", Constants.id("textures/gui/sprites/edit/empty_picture.png").toString());
             case ITEM -> widget.addProperty("item", "minecraft:compass");
             case ENTITY -> widget.addProperty("entity", "minecraft:fox");
-            case QUEST -> widget.addProperty("quest", unusedQuests().getFirst());
+            case QUEST -> widget.addProperty("quest", draft().freeName(Draft.QUESTS, piece.type()));
             case NOTE -> {
                 Set<String> taken = shown.stream().filter(other -> other.piece == Piece.NOTE).map(other -> draft().widget(other.place).get("id").getAsString()).collect(Collectors.toSet());
                 widget.addProperty("id", IntStream.iterate(1, i -> i + 1).mapToObj(i -> "note_" + i).filter(id -> !taken.contains(id)).findFirst().orElseThrow());
@@ -568,10 +558,27 @@ public class EditScreen extends CanvasScreen {
         return widget;
     }
 
+    private static JsonObject freshQuest() {
+        JsonObject objectives = new JsonObject();
+        objectives.add(Entry.TICK_OFF.id() + "_1", Entry.TICK_OFF.fresh(Component.translatable("marginalia.edit.new.entry").getString()));
+        JsonObject quest = new JsonObject();
+        quest.addProperty("title", Component.translatable("marginalia.edit.new.quest").getString());
+        quest.add(Entry.OBJECTIVES, objectives);
+        return quest;
+    }
+
     private void insert(Draft.Place place, JsonObject widget) {
-        draft().insert(place, widget);
+        insert(place, widget, null);
+    }
+
+    private void insert(Draft.Place place, JsonObject widget, JsonObject quest) {
+        if (quest == null) {
+            draft().insert(place, widget);
+        } else {
+            draft().insertQuest(place, widget, quest);
+        }
         layOut();
-        select(new Draft.Place(place.spread(), place.right(), Math.min(place.index(), draft().count(place.spread(), place.right()) - 1)));
+        reselect(new Draft.Place(place.spread(), place.right(), Math.min(place.index(), draft().count(place.spread(), place.right()) - 1)));
         BookSounds.noteSticks();
     }
 
@@ -643,7 +650,7 @@ public class EditScreen extends CanvasScreen {
         if (!held.piece.isLoose()) {
             Draft.Place to = dropPlace(x, y);
             if (held.shown == null) {
-                insert(to, fresh(held.piece));
+                insert(to, fresh(held.piece), held.piece == Piece.QUEST ? freshQuest() : null);
                 form.writeFirst();
             } else {
                 reselect(draft().move(held.shown.place, to));
@@ -691,11 +698,11 @@ public class EditScreen extends CanvasScreen {
     }
 
     private void use(Tool tool) {
-        if (!canUse(tool)) {
-            return;
-        }
         if (form != null) {
             form.finish();
+        }
+        if (!canUse(tool)) {
+            return;
         }
         switch (tool) {
             case UNDO -> draft().undo();
@@ -739,7 +746,7 @@ public class EditScreen extends CanvasScreen {
             return super.mouseClicked(event, doubleClick);
         }
         if (isOverForm(event.x(), event.y())) {
-            form.click((int) event.x() - formX(), (int) event.y() - formY(), event.hasShiftDown());
+            form = form.click((int) event.x() - formX(), (int) event.y() - formY(), event.hasShiftDown());
             return true;
         }
         if (form != null) {
@@ -756,9 +763,7 @@ public class EditScreen extends CanvasScreen {
         if (tool != null) {
             use(tool);
         } else if (fresh != null) {
-            if (canUse(fresh)) {
-                hold(new Held(fresh, null, BUTTON / 2, BUTTON / 2, x, y, false, 0, 0));
-            }
+            hold(new Held(fresh, null, BUTTON / 2, BUTTON / 2, x, y, false, 0, 0));
         } else if (tab != null) {
             select(null);
             chapter = tab;
@@ -838,14 +843,18 @@ public class EditScreen extends CanvasScreen {
         }
         switch (event.key()) {
             case InputConstants.KEY_ESCAPE -> {
-                if (selected != null) {
+                if (form != null && form.parent() != null) {
+                    form = form.parent();
+                } else if (selected != null) {
                     select(null);
                 } else {
                     onClose();
                 }
             }
             case InputConstants.KEY_DELETE, InputConstants.KEY_BACKSPACE -> {
-                if (selected != null) {
+                if (form != null && form.parent() != null) {
+                    form = form.removeEntry();
+                } else if (selected != null) {
                     draft().remove(selected);
                     select(null);
                 }
@@ -874,8 +883,11 @@ public class EditScreen extends CanvasScreen {
                     return false;
                 }
                 copied = draft().widget(selected);
+                copiedQuest = Piece.of(copied) == Piece.QUEST ? draft().get(draft().settings(selected)).getAsJsonObject().deepCopy() : null;
+                cutFrom = null;
                 if (event.key() == InputConstants.KEY_X) {
-                    draft().remove(selected);
+                    cutFrom = chapter;
+                    draft().cut(selected);
                     select(null);
                 }
             }
@@ -897,8 +909,20 @@ public class EditScreen extends CanvasScreen {
         if (widget.has("id")) {
             widget.add("id", fresh(Piece.NOTE).get("id"));
         }
+        JsonObject quest = copiedQuest;
+        if (quest != null) {
+            String name = widget.get("quest").getAsString();
+            if (chapter.equals(cutFrom) && draft().questsWithoutPage().contains(name)) {
+                quest = null;
+            } else if (draft().names(Draft.QUESTS).contains(name)) {
+                widget.addProperty("quest", draft().freeName(Draft.QUESTS, name));
+            }
+            if (cutFrom != null && !chapter.equals(cutFrom) && DRAFTS.containsKey(cutFrom)) {
+                DRAFTS.get(cutFrom).dropQuest(name);
+            }
+        }
         boolean right = selected != null && selected.right();
-        insert(new Draft.Place(spread, right, selected == null ? draft().count(spread, right) : selected.index() + 1), widget);
+        insert(new Draft.Place(spread, right, selected == null ? draft().count(spread, right) : selected.index() + 1), widget, quest);
     }
 
     private void nudge(int x, int y) {

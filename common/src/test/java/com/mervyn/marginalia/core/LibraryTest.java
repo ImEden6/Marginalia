@@ -103,7 +103,7 @@ class LibraryTest {
     }
 
     private static Quest needs(String... quests) {
-        return new Quest(Line.EMPTY, List.of(quests), Map.of(), Map.of());
+        return new Quest(Line.EMPTY, List.of(quests), Map.of("logs", () -> 8), Map.of());
     }
 
     @Test
@@ -118,6 +118,12 @@ class LibraryTest {
         assertTrue(library.unlocked("a:one#planks", id -> id.equals("a:one#logs") ? done : QuestProgress.EMPTY));
         assertFalse(library.unlocked("a:two#house", id -> id.equals("a:one#logs") ? done : QuestProgress.EMPTY));
         assertEquals(List.of(), library.problems());
+    }
+
+    @Test
+    void reportsQuestsWithNothingToDo() {
+        Quest idle = new Quest(Line.EMPTY, List.of(), Map.of(), Map.of());
+        assertEquals(1, new Library(Map.of(), Map.of("a:one", new Chapter(Line.EMPTY, "", "", Map.of("idle", idle), List.of()))).problems().size());
     }
 
     @Test

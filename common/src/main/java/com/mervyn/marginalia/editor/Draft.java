@@ -4,19 +4,35 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public class Draft {
 
     public record Place(int spread, boolean right, int index) {
+
+        private List<String> path() {
+            return List.of("spreads", String.valueOf(spread), right ? "right" : "left", String.valueOf(index));
+        }
     }
 
+    public static final List<String> QUESTS = List.of("quests");
+
     private static final int MOST_STEPS = 100;
+    private static final int SUFFIXES = (int) Math.pow(Character.MAX_RADIX, 4);
+    private static final int SMALLEST_SUFFIX = SUFFIXES / Character.MAX_RADIX;
 
     private final Deque<JsonObject> undo = new ArrayDeque<>();
     private final Deque<JsonObject> redo = new ArrayDeque<>();
@@ -26,6 +42,7 @@ public class Draft {
     private int basedOn;
 
     public Draft(String source) {
+        json = new JsonObject();
         rebase(source);
         json = saved;
     }
@@ -35,12 +52,22 @@ public class Draft {
     }
 
     public boolean isSaved() {
-        return json.equals(saved);
+        return json == saved;
     }
 
     public void rebase(String source) {
         saved = JsonParser.parseString(source).getAsJsonObject();
         basedOn = source.hashCode();
+        show(json);
+    }
+
+    // JsonObject.equals ignores the order of the fields, and the order of objectives and rewards matters.
+    private static boolean isSame(JsonObject one, JsonObject other) {
+        return one.toString().equals(other.toString());
+    }
+
+    private void show(JsonObject next) {
+        json = isSame(next, saved) ? saved : next;
     }
 
     public int basedOn() {
@@ -50,7 +77,7 @@ public class Draft {
     private void change(Object step, Consumer<JsonObject> edit) {
         JsonObject changed = json.deepCopy();
         edit.accept(changed);
-        if (changed.equals(json)) {
+        if (isSame(changed, json)) {
             return;
         }
         if (step == null || !step.equals(lastStep)) {
@@ -60,7 +87,7 @@ public class Draft {
             }
         }
         redo.clear();
-        json = changed;
+        show(changed);
         lastStep = step;
     }
 
@@ -87,9 +114,77 @@ public class Draft {
     private void step(Deque<JsonObject> from, Deque<JsonObject> to) {
         if (!from.isEmpty()) {
             to.push(json);
-            json = from.pop();
+            show(from.pop());
             endStep();
         }
+    }
+
+    private static JsonElement find(JsonElement json, List<String> path) {
+        for (String step : path) {
+            json = switch (json) {
+                case JsonArray array -> array.get(Integer.parseInt(step));
+                case JsonObject object -> object.get(step);
+                case null, default -> null;
+            };
+        }
+        return json;
+    }
+
+    private static void put(JsonObject json, List<String> path, JsonElement value) {
+        String step = path.getFirst();
+        if (path.size() == 1) {
+            if (value == null) {
+                json.remove(step);
+            } else {
+                json.add(step, value);
+            }
+            return;
+        }
+        JsonObject inside = json.get(step) instanceof JsonObject object ? object : new JsonObject();
+        put(inside, path.subList(1, path.size()), value);
+        put(json, List.of(step), inside.isEmpty() ? null : inside);
+    }
+
+    public static List<String> join(List<String> path, String... more) {
+        return Stream.concat(path.stream(), Stream.of(more)).toList();
+    }
+
+    public JsonElement get(List<String> path) {
+        return find(json, path);
+    }
+
+    public Set<String> names(List<String> in) {
+        return get(in) instanceof JsonObject object ? object.keySet() : Set.of();
+    }
+
+    public String freeName(List<String> in, String start) {
+        return Stream.generate(() -> start + "_" + Integer.toString(ThreadLocalRandom.current().nextInt(SMALLEST_SUFFIX, SUFFIXES), Character.MAX_RADIX))
+                .filter(name -> get(join(in, name)) == null && find(saved, join(in, name)) == null)
+                .findFirst().orElseThrow();
+    }
+
+    public void set(List<String> path, List<String> field, JsonElement value) {
+        change(List.of(path, field), json -> put(find(json, path).getAsJsonObject(), field, value));
+    }
+
+    public void add(List<String> path, String list, String name, JsonObject entry) {
+        change(null, json -> put(find(json, path).getAsJsonObject(), List.of(list, name), entry));
+    }
+
+    public void remove(List<String> in, String name) {
+        change(null, json -> find(json, in).getAsJsonObject().remove(name));
+    }
+
+    public void raise(List<String> in, String name) {
+        change(null, json -> {
+            JsonObject list = find(json, in).getAsJsonObject();
+            List<String> names = new ArrayList<>(list.keySet());
+            int index = names.indexOf(name);
+            if (index > 0) {
+                Collections.swap(names, index, index - 1);
+                names.forEach(moved -> list.add(moved, list.remove(moved)));
+            }
+        });
     }
 
     private static JsonArray spreads(JsonObject json) {
@@ -134,9 +229,98 @@ public class Draft {
         return place.spread < spreads() && place.index < count(place.spread, place.right);
     }
 
-    public Set<String> quests() {
-        JsonElement quests = json.get("quests");
-        return quests == null ? Set.of() : quests.getAsJsonObject().keySet();
+    public List<String> settings(Place place) {
+        JsonObject widget = get(place.path()).getAsJsonObject();
+        return showsQuest(widget) ? join(QUESTS, quest(widget)) : place.path();
+    }
+
+    private static boolean showsQuest(JsonObject widget) {
+        return widget.get("type").getAsString().equals(Piece.QUEST.type());
+    }
+
+    private static String quest(JsonObject widget) {
+        return widget.has("quest") ? widget.get("quest").getAsString() : null;
+    }
+
+    private static List<JsonObject> widgets(JsonObject json) {
+        return spreads(json).asList().stream().map(JsonElement::getAsJsonObject)
+                .flatMap(spread -> Stream.of("left", "right").map(spread::getAsJsonArray).filter(Objects::nonNull))
+                .flatMap(page -> page.asList().stream()).map(JsonElement::getAsJsonObject).toList();
+    }
+
+    private static Set<String> shownQuests(JsonObject json) {
+        return widgets(json).stream().filter(Draft::showsQuest).map(Draft::quest).collect(Collectors.toSet());
+    }
+
+    private static List<JsonObject> quests(JsonObject json) {
+        return find(json, QUESTS) instanceof JsonObject quests ? quests.asMap().values().stream().map(JsonElement::getAsJsonObject).toList() : List.of();
+    }
+
+    public List<String> questsWithoutPage() {
+        Set<String> shown = shownQuests(json);
+        return names(QUESTS).stream().filter(quest -> !shown.contains(quest)).toList();
+    }
+
+    private void tearOut(Consumer<JsonObject> edit) {
+        change(null, json -> {
+            Set<String> gone = shownQuests(json);
+            edit.accept(json);
+            gone.removeAll(shownQuests(json));
+            gone.forEach(name -> forget(json, name));
+        });
+    }
+
+    private static void forget(JsonObject json, String quest) {
+        put(json, join(QUESTS, quest), null);
+        widgets(json).stream().filter(widget -> quest.equals(quest(widget))).forEach(widget -> widget.remove("quest"));
+        for (JsonObject other : quests(json)) {
+            if (other.get("requires") instanceof JsonArray requires && requires.remove(new JsonPrimitive(quest)) && requires.isEmpty()) {
+                other.remove("requires");
+            }
+        }
+    }
+
+    public void renameQuest(String from, String to) {
+        change(null, json -> {
+            JsonObject quests = find(json, QUESTS).getAsJsonObject();
+            for (String name : List.copyOf(quests.keySet())) {
+                quests.add(name.equals(from) ? to : name, quests.remove(name));
+            }
+            widgets(json).stream().filter(widget -> from.equals(quest(widget))).forEach(widget -> widget.addProperty("quest", to));
+            for (JsonObject other : quests(json)) {
+                if (other.get("requires") instanceof JsonArray requires) {
+                    requires.asList().replaceAll(name -> name.equals(new JsonPrimitive(from)) ? new JsonPrimitive(to) : name);
+                }
+            }
+        });
+    }
+
+    public void showQuest(Place place, String quest) {
+        change(null, json -> {
+            JsonObject widget = find(json, place.path()).getAsJsonObject();
+            String before = quest(widget);
+            widget.addProperty("quest", quest);
+            if (!shownQuests(json).contains(before) && find(saved, join(QUESTS, before)) == null) {
+                forget(json, before);
+            }
+        });
+    }
+
+    public void cut(Place place) {
+        change(null, json -> widgets(json, place.spread, place.right).remove(place.index));
+    }
+
+    public void dropQuest(String quest) {
+        if (questsWithoutPage().contains(quest)) {
+            change(null, json -> forget(json, quest));
+        }
+    }
+
+    public void insertQuest(Place place, JsonObject widget, JsonObject quest) {
+        change(null, json -> {
+            insert(widgets(json, place.spread, place.right), place.index, widget.deepCopy());
+            put(json, join(QUESTS, quest(widget)), quest.deepCopy());
+        });
     }
 
     public void insert(Place place, JsonObject widget) {
@@ -144,7 +328,7 @@ public class Draft {
     }
 
     public void remove(Place place) {
-        change(null, json -> widgets(json, place.spread, place.right).remove(place.index));
+        tearOut(json -> widgets(json, place.spread, place.right).remove(place.index));
     }
 
     public Place move(Place from, Place to) {
@@ -166,14 +350,7 @@ public class Draft {
     }
 
     public void set(Place place, String field, JsonElement value) {
-        change(place + field, json -> {
-            JsonObject widget = widgets(json, place.spread, place.right).get(place.index).getAsJsonObject();
-            if (value == null) {
-                widget.remove(field);
-            } else {
-                widget.add(field, value);
-            }
-        });
+        set(place.path(), List.of(field), value);
     }
 
     public void replace(Place place, Object step, JsonObject widget) {
@@ -195,6 +372,6 @@ public class Draft {
     }
 
     public void removeSpread(int index) {
-        change(null, json -> spreads(json).remove(index));
+        tearOut(json -> spreads(json).remove(index));
     }
 }

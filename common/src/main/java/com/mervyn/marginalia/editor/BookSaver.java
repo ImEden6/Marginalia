@@ -3,6 +3,8 @@ package com.mervyn.marginalia.editor;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mervyn.marginalia.Constants;
+import com.mervyn.marginalia.core.Chapter;
+import com.mervyn.marginalia.core.Library;
 import com.mervyn.marginalia.data.BookCodecs;
 import com.mervyn.marginalia.data.BookFiles;
 import com.mervyn.marginalia.data.Schema;
@@ -10,6 +12,7 @@ import com.mervyn.marginalia.network.MayEditPayload;
 import com.mervyn.marginalia.network.SavePayload;
 import com.mervyn.marginalia.network.SavedPayload;
 import com.mervyn.marginalia.platform.Services;
+import com.mervyn.marginalia.quest.LocationObjective;
 import com.mervyn.marginalia.quest.QuestEvents;
 import com.mervyn.marginalia.team.ServerConfig;
 import net.minecraft.network.chat.Component;
@@ -78,7 +81,7 @@ public class BookSaver {
             return;
         }
         JsonObject json = Schema.upgrade(JsonParser.parseString(text).getAsJsonObject());
-        BookCodecs.chapter(json);
+        Chapter parsed = BookCodecs.chapter(json);
         if (json.toString().length() > BookFiles.MAX_LENGTH) {
             answer(player, false, Component.translatable("marginalia.edit.too_long"));
             return;
@@ -92,7 +95,10 @@ public class BookSaver {
             PackFolder.describe(pack, PackType.SERVER_DATA, Component.translatable("marginalia.edit.pack"));
         }
         PackFolder.write(pack.resolve("data").resolve(id.getNamespace()).resolve(id.getPath()), JsonText.write(json));
-        Component done = Component.translatable("marginalia.edit.saved", pack.getFileName().toString());
+        String name = pack.getFileName().toString();
+        Component done = LocationObjective.problems(new Library(Map.of(), Map.of(chapter, parsed)), server).stream().findFirst()
+                .map(problem -> Component.translatable("marginalia.edit.saved_but", name, problem))
+                .orElseGet(() -> Component.translatable("marginalia.edit.saved", name));
 
         BookFiles.readAgain(server.getResourceManager());
         if (json.toString().equals(BookFiles.loaded().chapters().get(chapter))) {

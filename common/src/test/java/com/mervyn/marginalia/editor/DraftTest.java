@@ -8,6 +8,9 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -85,6 +88,144 @@ class DraftTest {
         assertEquals("page_4", draft.spreadId(0));
         draft.removeSpread(0);
         assertEquals("one", draft.spreadId(0));
+    }
+
+    private static Draft withQuests() {
+        return new Draft("""
+                {"quests": {
+                  "logs": {"title": "Logs", "objectives": {"a": {"n": 1}, "b": {"n": 2}, "c": {"n": 3}}},
+                  "stone": {"title": "Stone", "requires": ["logs", "other:chapter#logs"], "objectives": {}},
+                  "iron": {"title": "Iron", "requires": ["logs"], "objectives": {}}
+                }, "spreads": [
+                  {"id": "one", "left": [{"type": "quest", "quest": "logs"}, {"type": "quest", "quest": "stone"}], "right": [{"type": "image", "quest": "logs"}]}
+                ]}""");
+    }
+
+    private static Set<String> quests(Draft draft) {
+        return draft.names(Draft.QUESTS);
+    }
+
+    private static String at(Draft draft, String... path) {
+        return String.valueOf(draft.get(List.of(path)));
+    }
+
+    @Test
+    void throwingAwayAQuestTakesEverythingThatNamesIt() {
+        Draft draft = withQuests();
+        draft.remove(FIRST);
+        assertEquals(Set.of("stone", "iron"), quests(draft));
+        assertEquals("[\"other:chapter#logs\"]", at(draft, "quests", "stone", "requires"));
+        assertEquals("null", at(draft, "quests", "iron", "requires"));
+        assertFalse(draft.widget(new Draft.Place(0, true, 0)).has("quest"));
+        draft.undo();
+        assertTrue(draft.isSaved());
+    }
+
+    @Test
+    void aQuestShownTwiceSurvivesLosingOne() {
+        Draft draft = withQuests();
+        draft.insert(FIRST, json("{\"type\": \"quest\", \"quest\": \"logs\"}"));
+        draft.remove(FIRST);
+        assertTrue(draft.isSaved());
+    }
+
+    @Test
+    void tearingOutPagesTakesTheirQuests() {
+        Draft draft = withQuests();
+        draft.addSpread(1);
+        draft.removeSpread(0);
+        assertEquals(Set.of("iron"), quests(draft));
+    }
+
+    @Test
+    void renamesAQuestEverywhere() {
+        Draft draft = withQuests();
+        draft.renameQuest("logs", "wood");
+        assertEquals(List.of("wood", "stone", "iron"), List.copyOf(quests(draft)));
+        assertEquals("[\"wood\",\"other:chapter#logs\"]", at(draft, "quests", "stone", "requires"));
+        assertEquals("wood", draft.widget(FIRST).get("quest").getAsString());
+        assertEquals("wood", draft.widget(new Draft.Place(0, true, 0)).get("quest").getAsString());
+        assertEquals(List.of("quests", "wood"), draft.settings(FIRST));
+    }
+
+    @Test
+    void showingAnotherQuestOnlyDropsOneThatWasNeverSaved() {
+        Draft draft = withQuests();
+        draft.showQuest(FIRST, "iron");
+        assertEquals(Set.of("logs", "stone", "iron"), quests(draft));
+        assertEquals(List.of("logs"), draft.questsWithoutPage());
+        String name = draft.freeName(Draft.QUESTS, "quest");
+        draft.insertQuest(FIRST, json("{\"type\": \"quest\", \"quest\": \"" + name + "\"}"), json("{\"title\": \"New\"}"));
+        assertTrue(quests(draft).contains(name));
+        draft.showQuest(FIRST, "logs");
+        assertEquals(Set.of("logs", "stone", "iron"), quests(draft));
+    }
+
+    @Test
+    void addsRaisesAndRemovesEntries() {
+        Draft draft = withQuests();
+        List<String> logs = List.of("quests", "logs");
+        List<String> objectives = Draft.join(logs, "objectives");
+        draft.raise(objectives, "c");
+        assertEquals(List.of("a", "c", "b"), List.copyOf(draft.names(objectives)));
+        draft.raise(objectives, "a");
+        assertEquals(List.of("a", "c", "b"), List.copyOf(draft.names(objectives)));
+        draft.remove(objectives, "c");
+        assertEquals(List.of("a", "b"), List.copyOf(draft.names(objectives)));
+        draft.add(logs, "rewards", "gift", json("{\"n\": 4}"));
+        assertEquals("{\"n\":4}", at(draft, "quests", "logs", "rewards", "gift"));
+    }
+
+    @Test
+    void freshNamesDoNotRepeat() {
+        Draft draft = withQuests();
+        Set<String> names = Stream.generate(() -> draft.freeName(Draft.QUESTS, "quest")).limit(20).collect(Collectors.toSet());
+        assertTrue(names.size() > 15);
+        assertTrue(names.stream().allMatch(name -> name.matches("quest_[a-z0-9]{4}")));
+    }
+
+    @Test
+    void aCutQuestKeepsItsPlaceInOtherQuests() {
+        Draft draft = withQuests();
+        JsonObject block = draft.widget(FIRST);
+        draft.cut(FIRST);
+        assertEquals(List.of("logs", "iron"), draft.questsWithoutPage());
+        draft.insert(new Draft.Place(0, true, 0), block);
+        assertEquals("[\"logs\"]", at(draft, "quests", "iron", "requires"));
+        draft.dropQuest("logs");
+        assertTrue(quests(draft).contains("logs"));
+    }
+
+    @Test
+    void aQuestCutToAnotherChapterLeavesNothingBehind() {
+        Draft draft = withQuests();
+        draft.cut(FIRST);
+        draft.dropQuest("logs");
+        assertFalse(quests(draft).contains("logs"));
+        assertEquals("null", at(draft, "quests", "iron", "requires"));
+    }
+
+    @Test
+    void settingsInsideOthersComeAndGo() {
+        Draft draft = withQuests();
+        List<String> logs = List.of("quests", "logs");
+        List<String> height = List.of("location", "position", "y", "min");
+        draft.set(logs, height, new JsonPrimitive(160));
+        assertEquals("{\"position\":{\"y\":{\"min\":160}}}", at(draft, "quests", "logs", "location"));
+        draft.set(logs, height, null);
+        assertEquals("null", at(draft, "quests", "logs", "location"));
+    }
+
+    @Test
+    void everyFreshEntryNamesItsOwnFields() {
+        for (Entry entry : Entry.values()) {
+            JsonObject fresh = entry.fresh("words");
+            assertEquals(entry, Entry.of(entry.list(), fresh));
+            Set<String> known = entry.fields().stream().map(field -> field.path().getFirst()).collect(Collectors.toSet());
+            fresh.remove("type");
+            assertTrue(known.containsAll(fresh.keySet()), entry.id());
+            assertTrue(entry.fields().stream().filter(Field::needed).allMatch(field -> fresh.has(field.name())), entry.id());
+        }
     }
 
     @Test
