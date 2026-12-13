@@ -33,6 +33,10 @@ public class WebpTexture extends ReloadableTexture {
         return !id.getPath().endsWith(".webp") || TEXTURES.computeIfAbsent(id, WebpTexture::start).ready;
     }
 
+    static void forget(Identifier id) {
+        TEXTURES.remove(id);
+    }
+
     private static WebpTexture start(Identifier id) {
         Minecraft minecraft = Minecraft.getInstance();
         WebpTexture texture = new WebpTexture(id);
@@ -54,19 +58,23 @@ public class WebpTexture extends ReloadableTexture {
         }
     }
 
+    static NativeImage decode(InputStream stream) throws IOException {
+        WebPFrame frame = WebPImage.read(stream).getFirstFrame();
+        NativeImage image = new NativeImage(frame.getWidth(), frame.getHeight(), false);
+        int[] pixels = frame.getArgbArray();
+        for (int y = 0; y < frame.getHeight(); y++) {
+            for (int x = 0; x < frame.getWidth(); x++) {
+                image.setPixel(x, y, pixels[y * frame.getScanlineStride() + x]);
+            }
+        }
+        return image;
+    }
+
     @Override
     public TextureContents loadContents(ResourceManager resources) throws IOException {
         Resource resource = resources.getResourceOrThrow(resourceId());
         try (InputStream stream = resource.open()) {
-            WebPFrame frame = WebPImage.read(stream).getFirstFrame();
-            NativeImage image = new NativeImage(frame.getWidth(), frame.getHeight(), false);
-            int[] pixels = frame.getArgbArray();
-            for (int y = 0; y < frame.getHeight(); y++) {
-                for (int x = 0; x < frame.getWidth(); x++) {
-                    image.setPixel(x, y, pixels[y * frame.getScanlineStride() + x]);
-                }
-            }
-            return new TextureContents(image, resource.metadata().getSection(TextureMetadataSection.TYPE).orElse(null));
+            return new TextureContents(decode(stream), resource.metadata().getSection(TextureMetadataSection.TYPE).orElse(null));
         }
     }
 }

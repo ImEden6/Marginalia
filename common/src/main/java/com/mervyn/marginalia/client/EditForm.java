@@ -6,7 +6,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.mervyn.marginalia.Constants;
 import com.mervyn.marginalia.core.Note;
-import com.mervyn.marginalia.core.Spot;
 import com.mervyn.marginalia.editor.Draft;
 import com.mervyn.marginalia.editor.Piece;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -300,24 +299,14 @@ public class EditForm {
 
     private void choose(String hint) {
         Piece.Field field = active;
-        store(field, hint);
         if (field.input() == Piece.Input.PICTURE && field.name().equals("texture")) {
-            JsonElement height = draft.widget(place).get("height");
-            boolean isNumber = height instanceof JsonPrimitive primitive && primitive.isNumber();
-            Pictures.Size size = size(hint, Spot.TEXT_WIDTH, isNumber ? height.getAsInt() : Page.HEIGHT);
-            draft.set(place, "width", new JsonPrimitive(size.width()));
-            draft.set(place, "height", new JsonPrimitive(size.height()));
+            JsonObject widget = draft.widget(place);
+            Pictures.put(widget, hint);
+            draft.replace(place, null, widget);
+        } else {
+            store(field, hint);
         }
         finish();
-    }
-
-    private static Pictures.Size size(String texture, int width, int height) {
-        try {
-            return Pictures.size(Identifier.parse(texture)).fitInto(width, height);
-        } catch (Exception e) {
-            Constants.LOG.error("Could not measure {}", texture, e);
-            return new Pictures.Size(width, height);
-        }
     }
 
     private void store(Piece.Field field, String text) {
@@ -328,7 +317,7 @@ public class EditForm {
                 if (text.isEmpty()) {
                     yield null;
                 }
-                Pictures.Size size = Pictures.all().contains(text) ? size(text, Note.WIDEST - 2 * Note.SIDE, PINNED_HEIGHT) : new Pictures.Size(PINNED_HEIGHT, PINNED_HEIGHT);
+                Pictures.Size size = Pictures.all().contains(text) ? Pictures.size(text, Note.WIDEST - 2 * Note.SIDE, PINNED_HEIGHT) : new Pictures.Size(PINNED_HEIGHT, PINNED_HEIGHT);
                 JsonObject picture = new JsonObject();
                 picture.addProperty("texture", text);
                 picture.addProperty("width", size.width());

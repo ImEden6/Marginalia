@@ -12,21 +12,17 @@ import com.mervyn.marginalia.network.SavedPayload;
 import com.mervyn.marginalia.platform.Services;
 import com.mervyn.marginalia.quest.QuestEvents;
 import com.mervyn.marginalia.team.ServerConfig;
-import com.mojang.serialization.JsonOps;
-import net.minecraft.SharedConstants;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.PackType;
-import net.minecraft.server.packs.metadata.pack.PackMetadataSection;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -36,7 +32,6 @@ import java.util.UUID;
 public class BookSaver {
 
     private static final String OWN_PACK = "marginalia_edits";
-    private static final String FOLDER_PACK = "file/";
     private static final Map<UUID, StringBuilder> ARRIVING = new HashMap<>();
 
     private static boolean mayEdit(ServerPlayer player) {
@@ -94,9 +89,9 @@ public class BookSaver {
         Path pack = folderOf(packs, server.getResourceManager().getResource(id).orElseThrow());
         if (pack == null) {
             pack = packs.resolve(OWN_PACK);
-            describe(pack);
+            PackFolder.describe(pack, PackType.SERVER_DATA, Component.translatable("marginalia.edit.pack"));
         }
-        write(pack.resolve("data").resolve(id.getNamespace()).resolve(id.getPath()), JsonText.write(json));
+        PackFolder.write(pack.resolve("data").resolve(id.getNamespace()).resolve(id.getPath()), JsonText.write(json));
         Component done = Component.translatable("marginalia.edit.saved", pack.getFileName().toString());
 
         BookFiles.readAgain(server.getResourceManager());
@@ -107,35 +102,17 @@ public class BookSaver {
         }
         server.getPackRepository().reload();
         Set<String> selected = new LinkedHashSet<>(server.getPackRepository().getSelectedIds());
-        selected.add(FOLDER_PACK + pack.getFileName());
+        selected.add(PackFolder.ID_PREFIX + pack.getFileName());
         server.reloadResources(selected).whenComplete((nothing, error) -> answer(player, error == null,
                 error == null ? done : Component.translatable("marginalia.edit.not_saved", String.valueOf(error.getMessage()))));
     }
 
     private static Path folderOf(Path packs, Resource file) {
         String pack = file.sourcePackId();
-        if (!pack.startsWith(FOLDER_PACK)) {
+        if (!pack.startsWith(PackFolder.ID_PREFIX)) {
             return null;
         }
-        Path folder = packs.resolve(pack.substring(FOLDER_PACK.length()));
+        Path folder = packs.resolve(pack.substring(PackFolder.ID_PREFIX.length()));
         return Files.isDirectory(folder) ? folder : null;
-    }
-
-    private static void describe(Path pack) throws IOException {
-        if (Files.exists(pack.resolve("pack.mcmeta"))) {
-            return;
-        }
-        PackMetadataSection about = new PackMetadataSection(Component.translatable("marginalia.edit.pack"),
-                SharedConstants.getCurrentVersion().packVersion(PackType.SERVER_DATA).minorRange());
-        JsonObject json = new JsonObject();
-        json.add("pack", PackMetadataSection.SERVER_TYPE.codec().encodeStart(JsonOps.INSTANCE, about).getOrThrow());
-        write(pack.resolve("pack.mcmeta"), JsonText.write(json));
-    }
-
-    private static void write(Path file, String text) throws IOException {
-        Files.createDirectories(file.getParent());
-        Path fresh = file.resolveSibling(file.getFileName() + ".new");
-        Files.writeString(fresh, text);
-        Files.move(fresh, file, StandardCopyOption.REPLACE_EXISTING);
     }
 }

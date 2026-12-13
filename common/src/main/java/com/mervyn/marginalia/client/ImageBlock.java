@@ -12,9 +12,9 @@ public class ImageBlock implements Block {
     private static final Identifier SCRAP = Constants.id("book/scrap");
     private static final Identifier TAPE_LEFT = Constants.id("book/tape_left");
     private static final Identifier TAPE_RIGHT = Constants.id("book/tape_right");
-    private static final int SIDE = 7;
-    private static final int TOP = 5;
-    private static final int BOTTOM = 4;
+    static final int SIDE = 7;
+    static final int TOP = 5;
+    static final int BOTTOM = 4;
     private static final int BAND = 6;
 
     private final Identifier texture;

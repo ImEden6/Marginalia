@@ -121,7 +121,7 @@ public class EditorTest implements FabricClientGameTest {
         context.waitTicks(3);
         context.takeScreenshot("piece_image_no_match");
         input.pressKey(InputConstants.KEY_ESCAPE);
-        drag(118, 131, 134, 147, "piece_image_resized");
+        drag(111, 127, 127, 143, "piece_image_resized");
         drag(TRAY_X, tray(Piece.ITEM.ordinal()), Page.WIDTH + 40, 40, "piece_item_dragged");
         input.typeChars("minecraft:clo");
         context.waitTicks(3);

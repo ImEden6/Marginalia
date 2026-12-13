@@ -29,6 +29,8 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Util;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -74,6 +76,8 @@ public class EditScreen extends CanvasScreen {
     private static final int GAP = 4;
     private static final int SMALLEST_PICTURE = 8;
     private static final int NEW_PICTURE = 64;
+    private static final int DROPPED_HEIGHT = Page.HEIGHT / 2;
+    private static final int FAN = 8;
     private static final int MESSAGE_MILLIS = 5000;
     private static final float OUT_OF_USE = 0.35F;
 
@@ -568,8 +572,62 @@ public class EditScreen extends CanvasScreen {
         draft().insert(place, widget);
         layOut();
         select(new Draft.Place(place.spread(), place.right(), Math.min(place.index(), draft().count(place.spread(), place.right()) - 1)));
-        form.writeFirst();
         BookSounds.noteSticks();
+    }
+
+    private void insertPicture(Piece piece, JsonObject widget, int x, int y) {
+        insertAround(piece, widget, x, y, widget.get("width").getAsInt() + 2 * ImageBlock.SIDE, widget.get("height").getAsInt() + ImageBlock.TOP + ImageBlock.BOTTOM);
+    }
+
+    private void insertAround(Piece piece, JsonObject widget, int x, int y, int width, int height) {
+        boolean right = x >= Page.WIDTH;
+        widget.add("at", json(keepOn(piece, right, new Spot(x - (right ? Page.WIDTH : 0) - width / 2, y - height / 2), width, height)));
+        insert(new Draft.Place(spread, right, draft().count(spread, right)), widget);
+    }
+
+    @Override
+    public void onFilesDrop(List<Path> files) {
+        int x = (int) minecraft.mouseHandler.getScaledXPos(minecraft.getWindow()) - left;
+        int y = (int) minecraft.mouseHandler.getScaledYPos(minecraft.getWindow()) - top;
+        String namespace = Identifier.parse(chapter).getNamespace();
+        List<Identifier> kept = new ArrayList<>();
+        List<String> refused = new ArrayList<>();
+        for (Path file : files) {
+            try {
+                kept.add(Pictures.keep(file, namespace));
+            } catch (IOException | RuntimeException e) {
+                Constants.LOG.warn("Can't use {} as a picture: {}", file, e.getMessage());
+                refused.add(file.getFileName().toString());
+            }
+        }
+        if (kept.isEmpty()) {
+            say(Component.translatable("marginalia.edit.not_a_picture", String.join(", ", refused)));
+            return;
+        }
+        Pictures.load(kept).thenRunAsync(() -> {
+            place(kept, x, y);
+            say(refused.isEmpty() ? Component.translatable("marginalia.edit.kept_picture", Pictures.packName(namespace))
+                    : Component.translatable("marginalia.edit.not_a_picture", String.join(", ", refused)));
+        }, minecraft);
+    }
+
+    private void place(List<Identifier> pictures, int x, int y) {
+        layOut();
+        Shown under = at(x, y);
+        if (pictures.size() == 1 && under != null && under.piece == Piece.IMAGE) {
+            JsonObject widget = draft().widget(under.place);
+            Pictures.put(widget, pictures.getFirst().toString());
+            draft().replace(under.place, null, widget);
+            reselect(under.place);
+            layOut();
+            return;
+        }
+        for (int i = 0; i < pictures.size(); i++) {
+            JsonObject widget = fresh(Piece.IMAGE);
+            widget.addProperty("height", DROPPED_HEIGHT);
+            Pictures.put(widget, pictures.get(i).toString());
+            insertPicture(Piece.IMAGE, widget, x + i * FAN, y + i * FAN);
+        }
     }
 
     private void drop(int x, int y) {
@@ -586,6 +644,7 @@ public class EditScreen extends CanvasScreen {
             Draft.Place to = dropPlace(x, y);
             if (held.shown == null) {
                 insert(to, fresh(held.piece));
+                form.writeFirst();
             } else {
                 reselect(draft().move(held.shown.place, to));
             }
@@ -597,9 +656,12 @@ public class EditScreen extends CanvasScreen {
         Spot spot = keepOn(held.piece, right, new Spot(cornerX - (right ? Page.WIDTH : 0), cornerY), width, height);
         if (held.shown == null) {
             JsonObject widget = fresh(held.piece);
-            int size = held.piece == Piece.NOTE ? Note.HEIGHT : NEW_PICTURE;
-            widget.add("at", json(keepOn(held.piece, right, new Spot(x - (right ? Page.WIDTH : 0) - size / 2, y - size / 2), size, size)));
-            insert(new Draft.Place(spread, right, draft().count(spread, right)), widget);
+            if (held.piece == Piece.NOTE) {
+                insertAround(held.piece, widget, x, y, Note.WIDTH, Note.HEIGHT);
+            } else {
+                insertPicture(held.piece, widget, x, y);
+            }
+            form.writeFirst();
         } else if (right == held.shown.place.right()) {
             draft().set(held.shown.place, "at", json(spot));
             draft().endStep();
