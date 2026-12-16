@@ -16,6 +16,7 @@
             "com.mervyn.marginalia.gametest.SketchTest",
             "com.mervyn.marginalia.gametest.EditorTest",
             "com.mervyn.marginalia.gametest.QuestEditTest",
+            "com.mervyn.marginalia.gametest.ChapterEditTest",
             "com.mervyn.marginalia.gametest.PicturesTest",
             "com.mervyn.marginalia.gametest.DedicatedServerTest"
         ]

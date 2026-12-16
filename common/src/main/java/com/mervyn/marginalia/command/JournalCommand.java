@@ -2,24 +2,31 @@ package com.mervyn.marginalia.command;
 
 import com.mervyn.marginalia.core.Library;
 import com.mervyn.marginalia.data.BookFiles;
+import com.mervyn.marginalia.data.FileKind;
+import com.mervyn.marginalia.editor.BookSaver;
 import com.mervyn.marginalia.item.JournalItem;
 import com.mervyn.marginalia.quest.LocationObjective;
 import com.mervyn.marginalia.quest.Pockets;
 import com.mervyn.marginalia.quest.QuestEvents;
+import com.mervyn.marginalia.team.ServerConfig;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
+import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -30,6 +37,11 @@ public class JournalCommand {
     private static final DynamicCommandExceptionType NO_BOOK = new DynamicCommandExceptionType(id -> Component.translatableEscape("marginalia.unknown_book", id));
     private static final DynamicCommandExceptionType NO_QUEST = new DynamicCommandExceptionType(id -> Component.translatableEscape("marginalia.unknown_quest", id));
 
+    private static final DynamicCommandExceptionType BOOK_EXISTS = new DynamicCommandExceptionType(id -> Component.translatableEscape("marginalia.command.book_exists", id));
+    private static final DynamicCommandExceptionType NO_NAMESPACE = new DynamicCommandExceptionType(name -> Component.translatableEscape("marginalia.command.no_namespace", name));
+    private static final DynamicCommandExceptionType NOT_CREATED = new DynamicCommandExceptionType(reason -> Component.translatableEscape("marginalia.edit.not_saved", reason));
+    private static final SimpleCommandExceptionType NO_EDITING = new SimpleCommandExceptionType(Component.translatable("marginalia.command.no_editing"));
+
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("marginalia")
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
@@ -37,6 +49,7 @@ public class JournalCommand {
                         .then(Commands.argument("book", IdentifierArgument.id())
                                 .suggests((context, builder) -> SharedSuggestionProvider.suggest(BookFiles.loaded().library().books().keySet(), builder))
                                 .executes(JournalCommand::give))))
+                .then(Commands.literal("create").then(Commands.argument("book", IdentifierArgument.id()).executes(JournalCommand::create)))
                 .then(Commands.literal("complete").then(Commands.argument("players", EntityArgument.players())
                         .then(quest().executes(context -> change(context, QuestEvents::finish, "marginalia.command.complete")))))
                 .then(Commands.literal("reset").then(Commands.argument("players", EntityArgument.players())
@@ -58,6 +71,36 @@ public class JournalCommand {
         players.forEach(player -> Pockets.give(player, JournalItem.of(book)));
         context.getSource().sendSuccess(() -> Component.translatable("marginalia.command.give", book, players.size()), true);
         return players.size();
+    }
+
+    private static int create(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        String book = IdentifierArgument.getId(context, "book").toString();
+        CommandSourceStack source = context.getSource();
+        MinecraftServer server = source.getServer();
+        if (!ServerConfig.allowsEditing(server.isDedicatedServer())) {
+            throw NO_EDITING.create();
+        }
+        if (book.startsWith(Identifier.DEFAULT_NAMESPACE + ":")) {
+            throw NO_NAMESPACE.create(IdentifierArgument.getId(context, "book").getPath());
+        }
+        if (BookFiles.loaded().source(FileKind.BOOK, book) != null) {
+            throw BOOK_EXISTS.create(book);
+        }
+        try {
+            BookSaver.create(server, book).whenComplete((nothing, error) -> {
+                if (error != null) {
+                    source.sendFailure(Component.translatable("marginalia.edit.not_saved", String.valueOf(error.getMessage())));
+                    return;
+                }
+                source.sendSuccess(() -> Component.translatable("marginalia.command.create", book), true);
+                if (source.getPlayer() != null) {
+                    Pockets.give(source.getPlayer(), JournalItem.of(book));
+                }
+            });
+        } catch (IOException | IllegalArgumentException e) {
+            throw NOT_CREATED.create(String.valueOf(e.getMessage()));
+        }
+        return 1;
     }
 
     private static int change(CommandContext<CommandSourceStack> context, BiConsumer<ServerPlayer, String> change, String message) throws CommandSyntaxException {

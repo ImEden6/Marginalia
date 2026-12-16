@@ -9,6 +9,7 @@ import com.mervyn.marginalia.core.Library;
 import com.mervyn.marginalia.core.Quest;
 import com.mervyn.marginalia.core.QuestProgress;
 import com.mervyn.marginalia.data.BookCodecs;
+import com.mervyn.marginalia.data.FileKind;
 import com.mervyn.marginalia.network.BooksPayload;
 import com.mervyn.marginalia.network.ChapterPayload;
 import com.mervyn.marginalia.network.ProgressPayload;
@@ -24,6 +25,8 @@ public class ClientLibrary {
     private static int revision;
 
     private static Map<String, String> sources = Map.of();
+    private static Map<String, String> bookSources = Map.of();
+    private static Map<String, String> incomingBookSources = Map.of();
     private static Map<String, Book> incomingBooks = Map.of();
     private static final Map<String, String> INCOMING_SOURCES = new HashMap<>();
     private static final Map<String, Chapter> INCOMING_CHAPTERS = new HashMap<>();
@@ -33,8 +36,8 @@ public class ClientLibrary {
         return library;
     }
 
-    public static String source(String chapter) {
-        return sources.get(chapter);
+    public static String source(FileKind kind, String id) {
+        return (kind == FileKind.BOOK ? bookSources : sources).get(id);
     }
 
     public static QuestProgress progress(String quest) {
@@ -49,6 +52,7 @@ public class ClientLibrary {
         Map<String, Book> books = new HashMap<>();
         payload.books().forEach((id, json) -> read(id, json, BookCodecs::book, books));
         incomingBooks = books;
+        incomingBookSources = Map.copyOf(payload.books());
         INCOMING_CHAPTERS.clear();
         INCOMING_SOURCES.clear();
         awaited = payload.chapters();
@@ -90,6 +94,7 @@ public class ClientLibrary {
         if (awaited == 0) {
             library = new Library(incomingBooks, Map.copyOf(INCOMING_CHAPTERS));
             sources = Map.copyOf(INCOMING_SOURCES);
+            bookSources = incomingBookSources;
             revision++;
         }
     }

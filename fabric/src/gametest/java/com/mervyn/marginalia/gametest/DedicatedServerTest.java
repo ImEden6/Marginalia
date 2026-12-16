@@ -3,6 +3,7 @@ package com.mervyn.marginalia.gametest;
 import com.mervyn.marginalia.client.BookScreen;
 import com.mervyn.marginalia.client.ClientLibrary;
 import com.mervyn.marginalia.data.BookFiles;
+import com.mervyn.marginalia.data.FileKind;
 import com.mervyn.marginalia.network.AskToEditPayload;
 import com.mervyn.marginalia.network.SavePayload;
 import com.mervyn.marginalia.platform.Services;
@@ -33,10 +34,10 @@ public class DedicatedServerTest implements FabricClientGameTest {
             server.runCommand("op @a");
             server.runCommand("gamemode creative @a");
             context.waitFor(minecraft -> minecraft.player.canUseGameMasterBlocks());
-            String before = context.computeOnClient(minecraft -> ClientLibrary.source(CHAPTER));
+            String before = context.computeOnClient(minecraft -> ClientLibrary.source(FileKind.CHAPTER, CHAPTER));
             context.runOnClient(minecraft -> {
                 Services.NETWORK.toServer(new AskToEditPayload());
-                SavePayload.split(CHAPTER, before.hashCode(), before.replace("\"spreads\"", "\"extra\":1,\"spreads\"")).forEach(Services.NETWORK::toServer);
+                SavePayload.split(FileKind.CHAPTER, CHAPTER, before.hashCode(), before.replace("\"spreads\"", "\"extra\":1,\"spreads\"")).forEach(Services.NETWORK::toServer);
             });
             context.waitTicks(20);
             check("a server has to allow editing first", server.computeOnServer(running -> BookFiles.loaded().chapters().get(CHAPTER).equals(before)));

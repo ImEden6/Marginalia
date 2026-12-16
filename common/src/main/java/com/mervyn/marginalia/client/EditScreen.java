@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.mervyn.marginalia.Constants;
+import com.mervyn.marginalia.core.Book;
 import com.mervyn.marginalia.core.Chapter;
 import com.mervyn.marginalia.core.Library;
 import com.mervyn.marginalia.core.Note;
@@ -12,9 +13,12 @@ import com.mervyn.marginalia.core.Spot;
 import com.mervyn.marginalia.core.Spread;
 import com.mervyn.marginalia.core.Widget;
 import com.mervyn.marginalia.data.BookCodecs;
+import com.mervyn.marginalia.data.FileKind;
+import com.mervyn.marginalia.editor.BookSaver;
 import com.mervyn.marginalia.editor.Draft;
 import com.mervyn.marginalia.editor.Entry;
 import com.mervyn.marginalia.editor.Piece;
+import com.mervyn.marginalia.editor.Settings;
 import com.mervyn.marginalia.network.SavePayload;
 import com.mervyn.marginalia.network.SavedPayload;
 import com.mervyn.marginalia.platform.Services;
@@ -32,13 +36,18 @@ import net.minecraft.util.Util;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -66,6 +75,15 @@ public class EditScreen extends CanvasScreen {
     private record Held(Piece piece, Shown shown, int gripX, int gripY, int fromX, int fromY, boolean resizing, int width, int height) {
     }
 
+    private record Source(FileKind kind, String id) {
+
+        String text() {
+            return ClientLibrary.source(kind, id);
+        }
+    }
+
+    private static final Identifier NEW_CHAPTER = Constants.id("edit/new_chapter");
+    private static final Identifier NEW_CHAPTER_HOVERED = Constants.id("edit/new_chapter_hovered");
     private static final Identifier PAPER = Constants.id("book/scrap");
     private static final Identifier FRAME = Constants.id("edit/frame");
     private static final Identifier FRAME_HOVERED = Constants.id("edit/frame_hovered");
@@ -82,9 +100,11 @@ public class EditScreen extends CanvasScreen {
     private static final int MESSAGE_MILLIS = 5000;
     static final float OUT_OF_USE = 0.35F;
 
-    private static final Map<String, Draft> DRAFTS = new HashMap<>();
+    private static final Map<Source, Draft> DRAFTS = new HashMap<>();
+    private static final Deque<Draft> DONE = new ArrayDeque<>();
+    private static final Deque<Draft> UNDONE = new ArrayDeque<>();
     private static ClientPacketListener server;
-    private static String saving;
+    private static Source saving;
 
     private final BookScreen book;
     private final Moments moments = new Moments();
@@ -95,6 +115,7 @@ public class EditScreen extends CanvasScreen {
     private int top;
     private int revision = -1;
     private JsonObject drawn;
+    private JsonObject drawnBook;
     private int drawnSpread;
     private List<Page> pages = List.of();
     private List<Shown> shown = List.of();
@@ -115,6 +136,9 @@ public class EditScreen extends CanvasScreen {
         super(Component.translatable("marginalia.edit"));
         this.book = book;
         chapter = page.chapter();
+        if (!chapters().contains(chapter)) {
+            chapter = chapters().stream().findFirst().orElseGet(this::addChapter);
+        }
         for (int i = 0; i < draft().spreads(); i++) {
             if (draft().spreadId(i).equals(page.spread())) {
                 spread = i;
@@ -126,17 +150,19 @@ public class EditScreen extends CanvasScreen {
         if (server != Minecraft.getInstance().getConnection()) {
             server = Minecraft.getInstance().getConnection();
             DRAFTS.clear();
+            DONE.clear();
+            UNDONE.clear();
             saving = null;
         }
-        if (current() instanceof BookScreen book && !book.shownPage().chapter().isEmpty()) {
+        if (current() instanceof BookScreen book) {
             book.edit(new EditScreen(book, book.shownPage()));
         }
     }
 
     public static void receive(SavedPayload payload) {
         Draft draft = saving == null ? null : DRAFTS.get(saving);
-        if (draft != null && ClientLibrary.source(saving) != null) {
-            draft.rebase(ClientLibrary.source(saving));
+        if (draft != null && saving.text() != null) {
+            draft.rebase(saving.text());
         }
         saving = null;
         if (current() instanceof EditScreen screen) {
@@ -149,8 +175,58 @@ public class EditScreen extends CanvasScreen {
         }
     }
 
+    private static Draft keep(Source source, Draft draft) {
+        draft.onStep(() -> {
+            DONE.push(draft);
+            UNDONE.clear();
+        });
+        DRAFTS.put(source, draft);
+        return draft;
+    }
+
+    Draft draft(FileKind kind, String id) {
+        Source source = new Source(kind, id);
+        Draft draft = DRAFTS.get(source);
+        return draft != null || source.text() == null ? draft : keep(source, new Draft(source.text()));
+    }
+
     private Draft draft() {
-        return DRAFTS.computeIfAbsent(chapter, id -> new Draft(ClientLibrary.source(id)));
+        return draft(FileKind.CHAPTER, chapter);
+    }
+
+    private Draft bookDraft() {
+        return draft(FileKind.BOOK, book.bookId());
+    }
+
+    private List<String> chapters() {
+        return bookDraft().names(Settings.CHAPTERS).stream().filter(id -> draft(FileKind.CHAPTER, id) != null).toList();
+    }
+
+    ChapterTabs tabs() {
+        return tabs;
+    }
+
+    private String addChapter() {
+        String id = book.bookId() + "/" + bookDraft().freeName(Settings.CHAPTERS, "chapter");
+        keep(new Source(FileKind.CHAPTER, id), new Draft(BookSaver.freshChapter()));
+        bookDraft().append(Settings.CHAPTERS, id);
+        return id;
+    }
+
+    private void turnToChapter(String id) {
+        chapter = id;
+        spread = 0;
+        drawn = null;
+        BookSounds.pageTurn();
+    }
+
+    private void show(EditForm settings) {
+        select(null);
+        form = settings;
+    }
+
+    private EditForm bookForm() {
+        return EditForm.book(font, this, bookDraft());
     }
 
     @Override
@@ -161,17 +237,19 @@ public class EditScreen extends CanvasScreen {
 
     private void refresh() {
         revision = ClientLibrary.revision();
-        Draft before = DRAFTS.get(chapter);
+        Set<Draft> before = Set.copyOf(DRAFTS.values());
         DRAFTS.entrySet().removeIf(entry -> {
-            String source = ClientLibrary.source(entry.getKey());
-            return source == null || entry.getValue().isSaved() && source.hashCode() != entry.getValue().basedOn();
+            String source = entry.getKey().text();
+            return source == null ? !entry.getValue().isNew() : entry.getValue().isSaved() && source.hashCode() != entry.getValue().basedOn();
         });
+        DONE.removeIf(draft -> !DRAFTS.containsValue(draft));
+        UNDONE.removeIf(draft -> !DRAFTS.containsValue(draft));
         Library library = ClientLibrary.library();
-        if (ClientLibrary.source(chapter) == null || !library.books().containsKey(book.bookId())) {
+        if (!library.books().containsKey(book.bookId()) || !findChapter()) {
             onClose();
             return;
         }
-        if (draft() != before) {
+        if (!before.contains(draft()) || !before.contains(bookDraft())) {
             held = null;
             select(null);
         }
@@ -180,26 +258,40 @@ public class EditScreen extends CanvasScreen {
         drawn = null;
     }
 
+    private boolean findChapter() {
+        List<String> chapters = chapters();
+        if (!chapters.isEmpty() && !chapters.contains(chapter)) {
+            turnToChapter(chapters.getFirst());
+        }
+        return !chapters.isEmpty();
+    }
+
     private void layOut() {
         spread = Math.clamp(spread, 0, draft().spreads() - 1);
         if (selected != null && (selected.spread() != spread || !draft().has(selected))) {
             select(null);
         }
-        if (draft().json() == drawn && spread == drawnSpread) {
+        if (draft().json() == drawn && bookDraft().json() == drawnBook && spread == drawnSpread) {
             return;
         }
-        if (!draft().isSaved()) {
+        if (!draft().isSaved() || !bookDraft().isSaved()) {
             message = null;
         }
         drawn = draft().json();
+        drawnBook = bookDraft().json();
         drawnSpread = spread;
         try {
             Chapter parsed = BookCodecs.chapter(drawn);
+            Book parsedBook = BookCodecs.book(drawnBook);
+            Map<String, Book> books = new HashMap<>(ClientLibrary.library().books());
+            books.put(book.bookId(), parsedBook);
             Map<String, Chapter> chapters = new HashMap<>(ClientLibrary.library().chapters());
+            chapters.putAll(unsavedChapters());
             chapters.put(chapter, parsed);
-            List<String> problems = new Library(ClientLibrary.library().books(), Map.copyOf(chapters)).problems();
+            tabs = new ChapterTabs(new Library(books, chapters), parsedBook);
+            List<String> problems = new Library(books, Map.copyOf(chapters)).problems();
             chapters.put(chapter, parsed.unlocked());
-            Library library = new Library(ClientLibrary.library().books(), chapters);
+            Library library = new Library(books, chapters);
             Spread shownSpread = parsed.spreads().get(spread);
             PageRef ref = new PageRef(chapter, shownSpread.id());
             pages = new PageWriter(font, library, moments, target -> {
@@ -212,6 +304,20 @@ public class EditScreen extends CanvasScreen {
         } catch (Exception e) {
             problem = Component.literal(String.valueOf(e.getMessage()).split(";? missed input|\n")[0]);
         }
+    }
+
+    private Map<String, Chapter> unsavedChapters() {
+        Map<String, Chapter> chapters = new HashMap<>();
+        DRAFTS.forEach((source, draft) -> {
+            if (source.kind == FileKind.CHAPTER && !draft.isSaved()) {
+                try {
+                    chapters.put(source.id, BookCodecs.chapter(draft.json()));
+                } catch (RuntimeException e) {
+                    Constants.LOG.debug("Still showing {} as it was: {}", source.id, e.getMessage());
+                }
+            }
+        });
+        return chapters;
     }
 
     private Component warning(Spread spread, List<String> problems) {
@@ -263,7 +369,7 @@ public class EditScreen extends CanvasScreen {
             form.finish();
         }
         selected = place;
-        form = place == null ? null : EditForm.of(font, draft(), chapter, place);
+        form = place == null ? null : EditForm.of(font, this, draft(), chapter, place);
     }
 
     private int coverLeft() {
@@ -312,7 +418,7 @@ public class EditScreen extends CanvasScreen {
 
     private int formX() {
         int beside = coverLeft() + BookScreen.COVER_WIDTH + GAP;
-        return beside + EditForm.WIDTH <= width ? beside : left + (selected.right() ? 0 : Page.WIDTH) + (Page.WIDTH - EditForm.WIDTH) / 2;
+        return beside + EditForm.WIDTH <= width ? beside : left + (selected == null || selected.right() ? 0 : Page.WIDTH) + (Page.WIDTH - EditForm.WIDTH) / 2;
     }
 
     private int formRoom() {
@@ -331,10 +437,10 @@ public class EditScreen extends CanvasScreen {
 
     private boolean canUse(Tool tool) {
         return switch (tool) {
-            case UNDO -> draft().canUndo();
-            case REDO -> draft().canRedo();
+            case UNDO -> next(DONE, Draft::canUndo) != null;
+            case REDO -> next(UNDONE, Draft::canRedo) != null;
             case REMOVE_PAGE -> draft().spreads() > 1;
-            case SAVE -> saving == null && problem == null && DRAFTS.values().stream().anyMatch(draft -> !draft.isSaved());
+            case SAVE -> saving == null && problem == null && unsaved().findAny().isPresent();
             case ADD_PAGE, CLOSE -> true;
         };
     }
@@ -343,9 +449,13 @@ public class EditScreen extends CanvasScreen {
     protected void draw(PageCanvas canvas, int mouseX, int mouseY) {
         if (revision != ClientLibrary.revision()) {
             refresh();
-            if (tabs == null || ClientLibrary.source(chapter) == null) {
+            if (current() != this) {
                 return;
             }
+        }
+        if (!findChapter()) {
+            onClose();
+            return;
         }
         layOut();
         moments.frame(Util.getMillis(), true);
@@ -353,9 +463,10 @@ public class EditScreen extends CanvasScreen {
         boolean covered = isOverForm(mouseX, mouseY) || held != null;
         int x = covered ? BookScreen.AWAY : mouseX - left;
         int y = covered ? BookScreen.AWAY : mouseY - top;
+        int tabsX = form != null && form.isTyping() ? BookScreen.AWAY : x;
         canvas.push();
         canvas.move(left, top);
-        drawTabs(canvas, x, y, false);
+        drawTabs(canvas, tabsX, y, false);
         for (int side = 0; side < 2 && side < pages.size(); side++) {
             canvas.push();
             canvas.move(side * Page.WIDTH, 0);
@@ -363,7 +474,7 @@ public class EditScreen extends CanvasScreen {
             pages.get(side).pieces().stream().filter(piece -> !isLifted(piece)).forEach(piece -> piece.draw(canvas, BookScreen.AWAY, BookScreen.AWAY));
             canvas.pop();
         }
-        drawTabs(canvas, x, y, true);
+        drawTabs(canvas, tabsX, y, true);
         shown.stream().filter(piece -> piece.paper != null && !(isLifting() && held.shown == piece))
                 .forEach(piece -> piece.paper.draw(canvas, piece.x, piece.y, BookScreen.AWAY, BookScreen.AWAY, 0));
         if (!isLifting()) {
@@ -390,10 +501,34 @@ public class EditScreen extends CanvasScreen {
     }
 
     private void drawTabs(PageCanvas canvas, int x, int y, boolean overPages) {
+        if (!overPages) {
+            BookScreen.drawIndexTab(canvas, x, y, Component.translatable("marginalia.edit.book"));
+            boolean hovered = isOverNewChapter(x, y);
+            canvas.sprite(hovered ? NEW_CHAPTER_HOVERED : NEW_CHAPTER, BookScreen.CHAPTER_TABS_X, newChapterY(), ChapterTabs.WIDTH, ChapterTabs.HEIGHT);
+            if (hovered) {
+                canvas.handCursor();
+                canvas.tooltip(Component.translatable("marginalia.edit.new_chapter"));
+            }
+        }
+        if (chapter.equals(tabAt(x, y))) {
+            canvas.tooltip(Component.translatable("marginalia.edit.chapter"));
+        }
         canvas.push();
         canvas.move(BookScreen.CHAPTER_TABS_X, BookScreen.CHAPTER_TABS_Y);
         tabs.draw(canvas, x - BookScreen.CHAPTER_TABS_X, y - BookScreen.CHAPTER_TABS_Y, chapter, overPages);
         canvas.pop();
+    }
+
+    private String tabAt(int x, int y) {
+        return tabs.at(x - BookScreen.CHAPTER_TABS_X, y - BookScreen.CHAPTER_TABS_Y);
+    }
+
+    private int newChapterY() {
+        return BookScreen.CHAPTER_TABS_Y + tabs.bottom() + GAP;
+    }
+
+    private boolean isOverNewChapter(int x, int y) {
+        return x >= BookScreen.CHAPTER_TABS_X && x < BookScreen.CHAPTER_TABS_X + ChapterTabs.WIDTH && y >= newChapterY() && y < newChapterY() + ChapterTabs.HEIGHT;
     }
 
     private void drawFrames(PageCanvas canvas, int x, int y) {
@@ -705,8 +840,8 @@ public class EditScreen extends CanvasScreen {
             return;
         }
         switch (tool) {
-            case UNDO -> draft().undo();
-            case REDO -> draft().redo();
+            case UNDO -> step(DONE, UNDONE, Draft::canUndo, Draft::undo);
+            case REDO -> step(UNDONE, DONE, Draft::canRedo, Draft::redo);
             case ADD_PAGE -> {
                 draft().addSpread(spread + 1);
                 turnTo(spread + 1);
@@ -719,17 +854,87 @@ public class EditScreen extends CanvasScreen {
             case SAVE -> save();
             case CLOSE -> onClose();
         }
-        if (tool == Tool.UNDO || tool == Tool.REDO) {
-            select(null);
+    }
+
+    private Draft next(Deque<Draft> steps, Predicate<Draft> isPossible) {
+        Set<Draft> here = Stream.concat(Stream.of(bookDraft()), chapters().stream().map(id -> draft(FileKind.CHAPTER, id))).collect(Collectors.toSet());
+        return steps.stream().filter(draft -> here.contains(draft) && isPossible.test(draft)).findFirst().orElse(null);
+    }
+
+    private void step(Deque<Draft> from, Deque<Draft> to, Predicate<Draft> isPossible, Consumer<Draft> step) {
+        Draft draft = next(from, isPossible);
+        from.remove(draft);
+        step.accept(draft);
+        to.push(draft);
+        if (draft == bookDraft()) {
+            show(bookForm());
+            return;
         }
+        select(null);
+        chapters().stream().filter(id -> !id.equals(chapter) && draft(FileKind.CHAPTER, id) == draft).findFirst().ifPresent(this::turnToChapter);
+    }
+
+    private static Stream<Source> unsaved() {
+        return DRAFTS.entrySet().stream().filter(entry -> !entry.getValue().isSaved()).map(Map.Entry::getKey)
+                .filter(source -> source.kind == FileKind.BOOK || !DRAFTS.get(source).isNew() || isInABook(source.id))
+                .sorted(Comparator.comparing(Source::kind));
+    }
+
+    private static boolean isInABook(String chapter) {
+        return DRAFTS.entrySet().stream().anyMatch(entry -> entry.getKey().kind == FileKind.BOOK && entry.getValue().names(Settings.CHAPTERS).contains(chapter));
     }
 
     private static void save() {
-        saving = DRAFTS.entrySet().stream().filter(entry -> !entry.getValue().isSaved()).map(Map.Entry::getKey).findFirst().orElse(null);
+        saving = unsaved().findFirst().map(source -> DRAFTS.get(source).isNew() ? nameAfterTitle(source) : source).orElse(null);
         if (saving != null) {
             Draft draft = DRAFTS.get(saving);
-            SavePayload.split(saving, draft.basedOn(), draft.json().toString()).forEach(Services.NETWORK::toServer);
+            SavePayload.split(saving.kind, saving.id, draft.basedOn(), draft.json().toString()).forEach(Services.NETWORK::toServer);
         }
+    }
+
+    private static Source nameAfterTitle(Source source) {
+        Draft draft = DRAFTS.get(source);
+        String title = draft.json().get("title").getAsString().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_").replaceAll("^_|_$", "");
+        if (title.isEmpty()) {
+            return source;
+        }
+        String wanted = source.id.substring(0, source.id.lastIndexOf('/') + 1) + title;
+        Source named = new Source(source.kind, wanted);
+        for (int i = 2; !named.equals(source) && (named.text() != null || DRAFTS.containsKey(named)); i++) {
+            named = new Source(source.kind, wanted + "_" + i);
+        }
+        if (named.equals(source)) {
+            return source;
+        }
+        DRAFTS.remove(source);
+        DRAFTS.put(named, draft);
+        for (Map.Entry<Source, Draft> entry : DRAFTS.entrySet()) {
+            if (entry.getKey().kind == FileKind.BOOK) {
+                entry.getValue().replaceEverywhere(Settings.CHAPTERS, source.id, named.id);
+            }
+        }
+        if (current() instanceof EditScreen screen) {
+            screen.renamed(source.id, named.id);
+        }
+        return named;
+    }
+
+    private void renamed(String from, String to) {
+        if (from.equals(cutFrom)) {
+            cutFrom = to;
+        }
+        if (from.equals(chapter)) {
+            EditForm open = form;
+            Draft.Place place = selected;
+            select(null);
+            chapter = to;
+            if (place != null) {
+                select(place);
+            } else if (open != null) {
+                show(open.parent() == null ? bookForm() : bookForm().chapter(to));
+            }
+        }
+        drawn = null;
     }
 
     private void turnTo(int to) {
@@ -747,6 +952,9 @@ public class EditScreen extends CanvasScreen {
         }
         if (isOverForm(event.x(), event.y())) {
             form = form.click((int) event.x() - formX(), (int) event.y() - formY(), event.hasShiftDown());
+            if (!chapter.equals(form.chapter()) && chapters().contains(form.chapter())) {
+                turnToChapter(form.chapter());
+            }
             return true;
         }
         if (form != null) {
@@ -757,19 +965,24 @@ public class EditScreen extends CanvasScreen {
         int y = (int) event.y() - top;
         Tool tool = toolAt(event.x(), event.y());
         Piece fresh = trayAt(event.x(), event.y());
-        String tab = tabs.at(x - BookScreen.CHAPTER_TABS_X, y - BookScreen.CHAPTER_TABS_Y);
+        String tab = tabAt(x, y);
         Shown chosen = selectedPiece();
         Shown pressed = chosen != null && chosen.isOverHandle(x, y) ? chosen : at(x, y);
         if (tool != null) {
             use(tool);
         } else if (fresh != null) {
             hold(new Held(fresh, null, BUTTON / 2, BUTTON / 2, x, y, false, 0, 0));
+        } else if (tab != null && tab.equals(chapter)) {
+            show(bookForm().chapter(tab));
         } else if (tab != null) {
             select(null);
-            chapter = tab;
-            spread = 0;
-            drawn = null;
-            BookSounds.pageTurn();
+            turnToChapter(tab);
+        } else if (BookScreen.isOverIndexTab(x, y)) {
+            show(bookForm());
+        } else if (isOverNewChapter(x, y)) {
+            turnToChapter(addChapter());
+            show(bookForm().chapter(chapter));
+            form.writeFirst();
         } else if (pressed != null) {
             boolean resizing = problem == null && pressed == chosen && pressed.isOverHandle(x, y);
             select(pressed.place);
@@ -845,7 +1058,7 @@ public class EditScreen extends CanvasScreen {
             case InputConstants.KEY_ESCAPE -> {
                 if (form != null && form.parent() != null) {
                     form = form.parent();
-                } else if (selected != null) {
+                } else if (form != null) {
                     select(null);
                 } else {
                     onClose();
@@ -917,8 +1130,8 @@ public class EditScreen extends CanvasScreen {
             } else if (draft().names(Draft.QUESTS).contains(name)) {
                 widget.addProperty("quest", draft().freeName(Draft.QUESTS, name));
             }
-            if (cutFrom != null && !chapter.equals(cutFrom) && DRAFTS.containsKey(cutFrom)) {
-                DRAFTS.get(cutFrom).dropQuest(name);
+            if (cutFrom != null && !chapter.equals(cutFrom) && draft(FileKind.CHAPTER, cutFrom) != null) {
+                draft(FileKind.CHAPTER, cutFrom).dropQuest(name);
             }
         }
         boolean right = selected != null && selected.right();
@@ -945,7 +1158,7 @@ public class EditScreen extends CanvasScreen {
 
     @Override
     public void onClose() {
-        PageRef page = ClientLibrary.source(chapter) == null ? PageRef.INDEX : new PageRef(chapter, draft().spreadId(Math.min(spread, draft().spreads() - 1)));
+        PageRef page = ClientLibrary.source(FileKind.CHAPTER, chapter) == null ? PageRef.INDEX : new PageRef(chapter, draft().spreadId(Math.min(spread, draft().spreads() - 1)));
         book.show();
         book.turnTo(page);
     }

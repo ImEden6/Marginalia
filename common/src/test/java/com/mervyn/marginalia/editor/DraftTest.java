@@ -217,6 +217,43 @@ class DraftTest {
     }
 
     @Test
+    void chaptersOfABookMoveAndComeAndGo() {
+        Draft book = new Draft("{\"title\": \"Book\", \"chapters\": [\"a:one\", \"a:two\"]}");
+        book.append(Settings.CHAPTERS, "a:three");
+        book.raise(Settings.CHAPTERS, "a:three");
+        assertEquals("[\"a:one\",\"a:three\",\"a:two\"]", at(book, "chapters"));
+        book.raise(Settings.CHAPTERS, "a:one");
+        book.remove(Settings.CHAPTERS, "a:one");
+        assertEquals(List.of("a:three", "a:two"), List.copyOf(book.names(Settings.CHAPTERS)));
+        assertTrue(book.freeName(Settings.CHAPTERS, "chapter").startsWith("chapter_"));
+        book.replaceEverywhere(Settings.CHAPTERS, "a:three", "a:north");
+        book.undo();
+        assertEquals("[\"a:one\",\"a:north\",\"a:two\"]", at(book, "chapters"));
+        book.undo();
+        book.undo();
+        assertTrue(book.isSaved());
+    }
+
+    @Test
+    void aNewFileIsUnsavedUntilItHasASource() {
+        Draft draft = new Draft(json("{\"title\": \"New\"}"));
+        assertTrue(draft.isNew());
+        assertFalse(draft.isSaved());
+        draft.rebase("{\"title\": \"New\"}");
+        assertFalse(draft.isNew());
+        assertTrue(draft.isSaved());
+    }
+
+    @Test
+    void ticksOnlyWriteWhatIsNotUsual() {
+        for (Field field : Settings.BOOK.stream().filter(field -> field.input() == Field.Input.TICK).toList()) {
+            assertTrue(field.isTicked(field.on()), field.label());
+            assertFalse(field.isTicked(field.off()), field.label());
+            assertTrue(field.on() == null || field.off() == null, field.label());
+        }
+    }
+
+    @Test
     void everyFreshEntryNamesItsOwnFields() {
         for (Entry entry : Entry.values()) {
             JsonObject fresh = entry.fresh("words");

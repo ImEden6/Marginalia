@@ -48,6 +48,20 @@ public class ChapterTabs {
         return tabs.isEmpty() ? 0 : y(tabs.size() - 1) + HEIGHT;
     }
 
+    private Tab tab(String chapter) {
+        return tabs.stream().filter(tab -> tab.chapter.equals(chapter)).findFirst().orElse(null);
+    }
+
+    public Component title(String chapter) {
+        Tab tab = tab(chapter);
+        return tab == null ? Component.literal(chapter) : tab.title;
+    }
+
+    public ItemStack icon(String chapter) {
+        Tab tab = tab(chapter);
+        return tab == null ? ItemStack.EMPTY : tab.icon;
+    }
+
     private int indexAt(int mouseX, int mouseY) {
         for (int i = tabs.size() - 1; i >= 0; i--) {
             if (mouseX >= 0 && mouseX < WIDTH && mouseY >= y(i) && mouseY < y(i) + HEIGHT) {

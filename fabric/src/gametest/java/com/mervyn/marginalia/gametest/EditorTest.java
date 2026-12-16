@@ -7,6 +7,7 @@ import com.mervyn.marginalia.client.Page;
 import com.mervyn.marginalia.core.Line;
 import com.mervyn.marginalia.core.Spread;
 import com.mervyn.marginalia.core.Widget;
+import com.mervyn.marginalia.data.FileKind;
 import com.mervyn.marginalia.editor.Piece;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -184,13 +185,13 @@ public class EditorTest implements FabricClientGameTest {
     private void save() {
         String before = source();
         shortcut(InputConstants.KEY_S);
-        waitFor(minecraft -> !ClientLibrary.source(CHAPTER).equals(before));
+        waitFor(minecraft -> !ClientLibrary.source(FileKind.CHAPTER, CHAPTER).equals(before));
         context.waitTicks(5);
         context.takeScreenshot("edit_saved");
     }
 
     private String source() {
-        return context.computeOnClient(minecraft -> ClientLibrary.source(CHAPTER));
+        return context.computeOnClient(minecraft -> ClientLibrary.source(FileKind.CHAPTER, CHAPTER));
     }
 
     private void waitFor(Predicate<Minecraft> done) {

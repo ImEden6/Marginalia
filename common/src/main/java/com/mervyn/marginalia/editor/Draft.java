@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -29,6 +30,7 @@ public class Draft {
     }
 
     public static final List<String> QUESTS = List.of("quests");
+    public static final int NEW = 0;
 
     private static final int MOST_STEPS = 100;
     private static final int SUFFIXES = (int) Math.pow(Character.MAX_RADIX, 4);
@@ -39,12 +41,27 @@ public class Draft {
     private JsonObject json;
     private JsonObject saved;
     private Object lastStep;
-    private int basedOn;
+    private int basedOn = NEW;
+    private Runnable onStep = () -> {
+    };
+
+    public Draft(JsonObject fresh) {
+        json = fresh;
+        saved = new JsonObject();
+    }
 
     public Draft(String source) {
         json = new JsonObject();
         rebase(source);
         json = saved;
+    }
+
+    public void onStep(Runnable onStep) {
+        this.onStep = onStep;
+    }
+
+    public boolean isNew() {
+        return basedOn == NEW;
     }
 
     public JsonObject json() {
@@ -85,6 +102,7 @@ public class Draft {
             if (undo.size() > MOST_STEPS) {
                 undo.removeLast();
             }
+            onStep.run();
         }
         redo.clear();
         show(changed);
@@ -154,12 +172,20 @@ public class Draft {
     }
 
     public Set<String> names(List<String> in) {
-        return get(in) instanceof JsonObject object ? object.keySet() : Set.of();
+        return names(json, in);
+    }
+
+    private static Set<String> names(JsonObject json, List<String> in) {
+        return switch (find(json, in)) {
+            case JsonObject object -> object.keySet();
+            case JsonArray array -> array.asList().stream().map(JsonElement::getAsString).collect(Collectors.toCollection(LinkedHashSet::new));
+            case null, default -> Set.of();
+        };
     }
 
     public String freeName(List<String> in, String start) {
         return Stream.generate(() -> start + "_" + Integer.toString(ThreadLocalRandom.current().nextInt(SMALLEST_SUFFIX, SUFFIXES), Character.MAX_RADIX))
-                .filter(name -> get(join(in, name)) == null && find(saved, join(in, name)) == null)
+                .filter(name -> !names(in).contains(name) && !names(saved, in).contains(name))
                 .findFirst().orElseThrow();
     }
 
@@ -172,11 +198,36 @@ public class Draft {
     }
 
     public void remove(List<String> in, String name) {
-        change(null, json -> find(json, in).getAsJsonObject().remove(name));
+        change(null, json -> {
+            if (find(json, in) instanceof JsonArray array) {
+                array.remove(new JsonPrimitive(name));
+            } else {
+                find(json, in).getAsJsonObject().remove(name);
+            }
+        });
+    }
+
+    public void append(List<String> in, String name) {
+        change(null, json -> find(json, in).getAsJsonArray().add(name));
+    }
+
+    public void replaceEverywhere(List<String> in, String from, String to) {
+        Stream.of(undo.stream(), redo.stream(), Stream.of(json)).flatMap(all -> all).forEach(state -> {
+            if (find(state, in) instanceof JsonArray array) {
+                array.asList().replaceAll(name -> name.equals(new JsonPrimitive(from)) ? new JsonPrimitive(to) : name);
+            }
+        });
     }
 
     public void raise(List<String> in, String name) {
         change(null, json -> {
+            if (find(json, in) instanceof JsonArray array) {
+                int index = array.asList().indexOf(new JsonPrimitive(name));
+                if (index > 0) {
+                    Collections.swap(array.asList(), index, index - 1);
+                }
+                return;
+            }
             JsonObject list = find(json, in).getAsJsonObject();
             List<String> names = new ArrayList<>(list.keySet());
             int index = names.indexOf(name);

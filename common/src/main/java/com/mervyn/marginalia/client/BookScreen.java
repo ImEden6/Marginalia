@@ -9,9 +9,9 @@ import com.mervyn.marginalia.core.Note;
 import com.mervyn.marginalia.core.PageRef;
 import com.mervyn.marginalia.core.PageTurner;
 import com.mervyn.marginalia.item.JournalItem;
+import com.mervyn.marginalia.item.ModItems;
 import com.mervyn.marginalia.network.AskToEditPayload;
 import com.mervyn.marginalia.platform.Services;
-import com.mervyn.marginalia.item.ModItems;
 import com.mervyn.marginalia.recipe.RecipeViewer;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
@@ -137,8 +137,21 @@ public class BookScreen extends CanvasScreen {
         canvas.sprite((right ? RIGHT_PAGES : LEFT_PAGES)[spread % 3], 0, 0, Page.WIDTH, Page.HEIGHT);
     }
 
+    static void drawIndexTab(PageCanvas canvas, int x, int y, Component tooltip) {
+        boolean hovered = isOverIndexTab(x, y);
+        canvas.sprite(hovered ? TAB_HOVERED : TAB, TAB_X, TAB_Y, TAB_WIDTH, TAB_HEIGHT);
+        if (hovered) {
+            canvas.handCursor();
+            canvas.tooltip(tooltip);
+        }
+    }
+
+    static boolean isOverIndexTab(int x, int y) {
+        return x >= TAB_X && x < 0 && y >= TAB_Y && y < TAB_Y + TAB_HEIGHT;
+    }
+
     private boolean canEdit() {
-        return minecraft.player.canUseGameMasterBlocks() && !shownPage().chapter().isEmpty();
+        return minecraft.player.canUseGameMasterBlocks();
     }
 
     private boolean isOverPencil(double x, double y) {
@@ -297,12 +310,10 @@ public class BookScreen extends CanvasScreen {
 
     private void drawTabs(PageCanvas canvas, int mouseX, int mouseY, boolean overPages) {
         if (!overPages) {
-            boolean overTab = isOverTab(mouseX, mouseY);
-            canvas.sprite(overTab ? TAB_HOVERED : TAB, left + TAB_X, top + TAB_Y, TAB_WIDTH, TAB_HEIGHT);
-            if (overTab) {
-                canvas.handCursor();
-                canvas.tooltip(Component.translatable("marginalia.index"));
-            }
+            canvas.push();
+            canvas.move(left, top);
+            drawIndexTab(canvas, mouseX - left, mouseY - top, Component.translatable("marginalia.index"));
+            canvas.pop();
         }
         canvas.push();
         canvas.move(left + CHAPTER_TABS_X, top + CHAPTER_TABS_Y);
@@ -334,10 +345,6 @@ public class BookScreen extends CanvasScreen {
             return -1;
         }
         return x >= left + 2 * Page.WIDTH - reach && x < left + 2 * Page.WIDTH ? 1 : 0;
-    }
-
-    private boolean isOverTab(double x, double y) {
-        return x >= left + TAB_X && x < left && y >= top + TAB_Y && y < top + TAB_Y + TAB_HEIGHT;
     }
 
     @Override
@@ -376,7 +383,7 @@ public class BookScreen extends CanvasScreen {
             Services.NETWORK.toServer(new AskToEditPayload());
         } else if (chapter != null) {
             open(new PageRef(chapter, ""));
-        } else if (isOverTab(event.x(), event.y())) {
+        } else if (isOverIndexTab(x, y)) {
             open(PageRef.INDEX);
         } else if (paper != null) {
             if (!paper.follow(x - (paper.right() ? Page.WIDTH : 0), y)) {

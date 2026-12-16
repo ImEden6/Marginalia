@@ -9,16 +9,17 @@ import java.util.Locale;
 
 import static com.mervyn.marginalia.editor.Field.may;
 import static com.mervyn.marginalia.editor.Field.must;
+import static com.mervyn.marginalia.editor.Field.on;
 
 public enum Piece {
     HEADING(false, false, must(Input.LINE, "text")),
     TEXT(false, false, must(Input.WORDS, "text")),
     IMAGE(true, true, must(Input.PICTURE, "texture"), may(Input.PICTURE, "coloured"), may(Input.LINE, "caption"), may(Input.QUEST, "quest"),
-            may(Input.NUMBER, "width"), may(Input.NUMBER, "height"), may(Input.TAPED, "taped"), may(Input.STACKED, "at")),
+            may(Input.NUMBER, "width"), may(Input.NUMBER, "height"), on("taped"), may(Input.STACKED, "at")),
     ITEM(true, false, must(Input.ITEM, "item"), may(Input.LINE, "caption"), may(Input.QUEST, "quest"),
-            may(Input.NUMBER, "width"), may(Input.NUMBER, "height"), may(Input.TAPED, "taped"), may(Input.STACKED, "at")),
+            may(Input.NUMBER, "width"), may(Input.NUMBER, "height"), on("taped"), may(Input.STACKED, "at")),
     ENTITY(true, false, must(Input.ENTITY, "entity"), may(Input.LINE, "caption"), may(Input.QUEST, "quest"), may(Input.NUMBER, "turn"),
-            may(Input.NUMBER, "width"), may(Input.NUMBER, "height"), may(Input.TAPED, "taped"), may(Input.STACKED, "at")),
+            may(Input.NUMBER, "width"), may(Input.NUMBER, "height"), on("taped"), may(Input.STACKED, "at")),
     QUEST(false, false, must(Input.LINE, "title"), may(Input.ENTRIES, Entry.OBJECTIVES), may(Input.ENTRIES, Entry.REWARDS), may(Input.QUESTS, "requires"), must(Input.NAME, "name")),
     NOTE(true, false, may(Input.WORDS, "text"), may(Input.COLOUR, "colour"), may(Input.NOTE_PICTURE, "picture"), may(Input.NUMBER, "width"));
 

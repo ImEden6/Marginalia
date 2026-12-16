@@ -11,6 +11,7 @@ import com.mervyn.marginalia.core.Line;
 import com.mervyn.marginalia.core.Quest;
 import com.mervyn.marginalia.core.Spread;
 import com.mervyn.marginalia.core.Widget;
+import com.mervyn.marginalia.data.FileKind;
 import com.mervyn.marginalia.editor.Entry;
 import com.mervyn.marginalia.editor.Field;
 import com.mervyn.marginalia.editor.Piece;
@@ -235,7 +236,7 @@ public class QuestEditTest implements FabricClientGameTest {
 
     private int rowHeight(Field field) {
         return switch (field.input()) {
-            case TAPED, STACKED, TICKED, NUMBER -> TextBlock.LINE_HEIGHT + 1;
+            case TICK, STACKED, NUMBER -> TextBlock.LINE_HEIGHT + 1;
             case ENTRIES -> TextBlock.LINE_HEIGHT + (entries(field.name()) + 1) * EditForm.ENTRY_HEIGHT;
             default -> 2 * TextBlock.LINE_HEIGHT;
         };
@@ -257,9 +258,9 @@ public class QuestEditTest implements FabricClientGameTest {
 
     private void save(String shot) {
         context.waitTicks(3);
-        String before = context.computeOnClient(minecraft -> ClientLibrary.source(CHAPTER));
+        String before = context.computeOnClient(minecraft -> ClientLibrary.source(FileKind.CHAPTER, CHAPTER));
         shortcut(InputConstants.KEY_S);
-        context.waitFor(minecraft -> !ClientLibrary.source(CHAPTER).equals(before));
+        context.waitFor(minecraft -> !ClientLibrary.source(FileKind.CHAPTER, CHAPTER).equals(before));
         context.waitTicks(5);
         context.takeScreenshot(shot);
     }

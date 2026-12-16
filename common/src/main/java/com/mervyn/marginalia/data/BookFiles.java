@@ -20,10 +20,13 @@ import java.util.function.Function;
 public class BookFiles extends SimplePreparableReloadListener<BookFiles.Loaded> {
 
     public static final Identifier ID = Constants.id("books");
-    private static final String CHAPTERS = "marginalia/chapter";
     public static final int MAX_LENGTH = 300_000;
 
     public record Loaded(Library library, Map<String, String> books, Map<String, String> chapters, List<String> problems) {
+
+        public String source(FileKind kind, String id) {
+            return (kind == FileKind.BOOK ? books : chapters).get(id);
+        }
     }
 
     private static volatile Loaded loaded = new Loaded(Library.EMPTY, Map.of(), Map.of(), List.of());
@@ -42,8 +45,8 @@ public class BookFiles extends SimplePreparableReloadListener<BookFiles.Loaded> 
         Map<String, String> books = new TreeMap<>();
         Map<String, String> chapters = new TreeMap<>();
         Library library = new Library(
-                read(manager, "marginalia/book", BookCodecs::book, books, problems),
-                read(manager, CHAPTERS, BookCodecs::chapter, chapters, problems));
+                read(manager, FileKind.BOOK.folder(), BookCodecs::book, books, problems),
+                read(manager, FileKind.CHAPTER.folder(), BookCodecs::chapter, chapters, problems));
         problems.addAll(library.problems());
         return new Loaded(library, books, chapters, problems);
     }
@@ -55,10 +58,6 @@ public class BookFiles extends SimplePreparableReloadListener<BookFiles.Loaded> 
 
     public static void readAgain(ResourceManager manager) {
         use(read(manager));
-    }
-
-    public static Identifier chapterFile(String chapter) {
-        return Identifier.parse(chapter).withPath(path -> CHAPTERS + "/" + path + ".json");
     }
 
     private static void use(Loaded loaded) {

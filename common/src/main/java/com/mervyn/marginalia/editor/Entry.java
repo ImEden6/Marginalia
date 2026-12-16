@@ -10,14 +10,15 @@ import java.util.Locale;
 
 import static com.mervyn.marginalia.editor.Field.may;
 import static com.mervyn.marginalia.editor.Field.must;
+import static com.mervyn.marginalia.editor.Field.off;
 
 public enum Entry {
     BRING(Entry.OBJECTIVES, "marginalia:item", "{\"item\": \"minecraft:oak_log\"}",
-            must(Input.ITEM_OR_TAG, "item"), may(Input.NUMBER, "count"), may(Input.TICKED, "consume"), may(Input.LINE, "label")),
+            must(Input.ITEM_OR_TAG, "item"), may(Input.NUMBER, "count"), off("consume"), may(Input.LINE, "label")),
     TICK_OFF(Entry.OBJECTIVES, "marginalia:checkmark", "{}",
             must(Input.LINE, "label")),
     STATISTIC(Entry.OBJECTIVES, "marginalia:stat", "{\"stat\": \"minecraft:custom\", \"of\": \"minecraft:jump\", \"count\": 10}",
-            must(Input.STAT_KIND, "stat"), must(Input.STAT, "of"), may(Input.NUMBER, "count"), may(Input.TICKED, "count_earlier"), may(Input.LINE, "label"), may(Input.ITEM, "icon")),
+            must(Input.STAT_KIND, "stat"), must(Input.STAT, "of"), may(Input.NUMBER, "count"), off("count_earlier"), may(Input.LINE, "label"), may(Input.ITEM, "icon")),
     ADVANCEMENT(Entry.OBJECTIVES, "marginalia:advancement", "{\"advancement\": \"minecraft:story/mine_stone\"}",
             must(Input.ADVANCEMENT, "advancement"), must(Input.LINE, "label"), may(Input.ITEM, "icon")),
     PLACE(Entry.OBJECTIVES, "marginalia:location", "{\"location\": {\"dimension\": \"minecraft:the_nether\"}}",

@@ -9,10 +9,12 @@ import com.mervyn.marginalia.core.Library;
 import com.mervyn.marginalia.core.Note;
 import com.mervyn.marginalia.core.Quest;
 import com.mervyn.marginalia.data.BookCodecs;
+import com.mervyn.marginalia.data.FileKind;
 import com.mervyn.marginalia.editor.Draft;
 import com.mervyn.marginalia.editor.Entry;
 import com.mervyn.marginalia.editor.Field;
 import com.mervyn.marginalia.editor.Piece;
+import com.mervyn.marginalia.editor.Settings;
 import com.mervyn.marginalia.quest.GivenReward;
 import com.mervyn.marginalia.quest.TrackedObjective;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -24,6 +26,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -47,13 +50,19 @@ public class EditForm {
     public static final int ROW_GAP = 4;
     private static final int MOST_HINTS = 6;
     private static final int CHIP_GAP = 24;
+    private static final Identifier DYE = Constants.id("edit/dye");
+    private static final int DYE_SIZE = 12;
+    public static final int DYE_SPACING = DYE_SIZE + 2;
+    public static final int DYES_IN_A_ROW = INSIDE / DYE_SPACING;
+    private static final int DYE_ROWS = Math.ceilDiv(DyeColor.values().length, DYES_IN_A_ROW);
     private static final int PINNED_HEIGHT = 60;
     public static final int ICON = 16;
     public static final int ENTRY_HEIGHT = 18;
+    private static final int TITLE_GAP = 2;
     public static final int TITLE_BUTTON_Y = MARGIN - 6;
 
     private enum TitleButton {
-        BACK(EDGE), RAISE(WIDTH - EDGE - 2 * ICON), TAKE_OFF(WIDTH - EDGE - ICON);
+        BACK(EDGE - TITLE_GAP), RAISE(WIDTH - EDGE - 2 * ICON), TAKE_OFF(WIDTH - EDGE - ICON + TITLE_GAP);
 
         final int x;
         final Identifier icon = Constants.id("edit/" + name().toLowerCase(Locale.ROOT));
@@ -68,6 +77,7 @@ public class EditForm {
     }
 
     private final Font font;
+    private final EditScreen screen;
     private final Draft draft;
     private final String chapter;
     private final Draft.Place place;
@@ -83,8 +93,9 @@ public class EditForm {
     private int scroll;
     private boolean dragging;
 
-    private EditForm(Font font, Draft draft, String chapter, Draft.Place place, EditForm parent, Component title, List<Field> fields, List<String> path) {
+    private EditForm(Font font, EditScreen screen, Draft draft, String chapter, Draft.Place place, EditForm parent, Component title, List<Field> fields, List<String> path) {
         this.font = font;
+        this.screen = screen;
         this.draft = draft;
         this.chapter = chapter;
         this.place = place;
@@ -94,14 +105,30 @@ public class EditForm {
         this.path = path;
     }
 
-    public static EditForm of(Font font, Draft draft, String chapter, Draft.Place place) {
+    public static EditForm of(Font font, EditScreen screen, Draft draft, String chapter, Draft.Place place) {
         Piece piece = Piece.of(draft.widget(place));
-        return new EditForm(font, draft, chapter, place, null, Component.translatable("marginalia.edit.piece." + piece.type()), piece.fields(), draft.settings(place));
+        return new EditForm(font, screen, draft, chapter, place, null, Component.translatable("marginalia.edit.piece." + piece.type()), piece.fields(), draft.settings(place));
+    }
+
+    public static EditForm book(Font font, EditScreen screen, Draft draft) {
+        return new EditForm(font, screen, draft, null, null, null, Component.translatable("marginalia.edit.book"), Settings.BOOK, List.of());
+    }
+
+    public EditForm chapter(String id) {
+        finish();
+        Draft pages = screen.draft(FileKind.CHAPTER, id);
+        return pages == null
+                ? new EditForm(font, screen, draft, id, null, this, Component.literal(id), List.of(), List.of())
+                : new EditForm(font, screen, pages, id, null, this, Component.translatable("marginalia.edit.chapter"), Settings.CHAPTER, List.of());
+    }
+
+    public String chapter() {
+        return chapter;
     }
 
     private EditForm open(Entry entry, String name) {
         finish();
-        return new EditForm(font, draft, chapter, place, this, label(entry), entry.fields(), Draft.join(path, entry.list(), name));
+        return new EditForm(font, screen, draft, chapter, place, this, label(entry), entry.fields(), Draft.join(path, entry.list(), name));
     }
 
     public EditForm parent() {
@@ -109,12 +136,23 @@ public class EditForm {
     }
 
     private List<String> list() {
-        return path.subList(0, path.size() - 1);
+        return path.isEmpty() ? Settings.CHAPTERS : path.subList(0, path.size() - 1);
+    }
+
+    private String name() {
+        return path.isEmpty() ? chapter : path.getLast();
+    }
+
+    private boolean isOnlyChapter() {
+        return path.isEmpty() && parent.draft.names(list()).size() == 1;
     }
 
     public EditForm removeEntry() {
         finish();
-        draft.remove(list(), path.getLast());
+        if (isOnlyChapter()) {
+            return this;
+        }
+        parent.draft.remove(list(), name());
         return parent;
     }
 
@@ -181,7 +219,7 @@ public class EditForm {
     }
 
     private static Component label(Field field) {
-        return Component.translatable("marginalia.edit.field." + field.name());
+        return Component.translatable("marginalia.edit.field." + field.label());
     }
 
     private List<Row> rows() {
@@ -189,9 +227,11 @@ public class EditForm {
         int y = MARGIN + LINE_HEIGHT + ROW_GAP;
         for (Field field : fields) {
             int height = switch (field.input()) {
-                case TAPED, STACKED, TICKED, NUMBER -> LINE_HEIGHT + 1;
+                case TICK, STACKED, NUMBER -> LINE_HEIGHT + 1;
                 case ENTRIES -> LINE_HEIGHT + (entries(field).size() + 1) * ENTRY_HEIGHT;
+                case CHAPTERS -> LINE_HEIGHT + entries(field).size() * ENTRY_HEIGHT;
                 case COLOUR -> 16;
+                case DYE -> LINE_HEIGHT + DYE_ROWS * DYE_SPACING;
                 default -> (1 + (field.equals(active) ? typing.getLineCount() : Math.max(1, font.split(Component.literal(value(field)), INSIDE).size()))) * LINE_HEIGHT;
             };
             rows.add(new Row(field, y, height));
@@ -201,8 +241,7 @@ public class EditForm {
     }
 
     public int height() {
-        Row last = rows().getLast();
-        return last.y + last.height + MARGIN;
+        return rows().stream().mapToInt(row -> row.y + row.height).max().orElse(MARGIN + LINE_HEIGHT) + MARGIN;
     }
 
     public void draw(PageCanvas canvas, int x, int y, int room, int mouseX, int mouseY) {
@@ -253,7 +292,11 @@ public class EditForm {
     }
 
     private boolean canUse(TitleButton button) {
-        return button != TitleButton.RAISE || !draft.names(list()).iterator().next().equals(path.getLast());
+        return switch (button) {
+            case BACK -> true;
+            case RAISE -> !parent.draft.names(list()).iterator().next().equals(name());
+            case TAKE_OFF -> !isOnlyChapter();
+        };
     }
 
     private TitleButton titleButtonAt(int x, int y) {
@@ -269,7 +312,7 @@ public class EditForm {
         return switch (button) {
             case BACK -> parent;
             case RAISE -> {
-                draft.raise(list(), path.getLast());
+                parent.draft.raise(list(), name());
                 yield this;
             }
             case TAKE_OFF -> removeEntry();
@@ -314,6 +357,10 @@ public class EditForm {
             canvas.item(picture, MARGIN, y);
             canvas.count(picture, MARGIN, y);
         }
+        drawName(canvas, text, y, hovered);
+    }
+
+    private void drawName(PageCanvas canvas, Component text, int y, boolean hovered) {
         int room = INSIDE - ENTRY_HEIGHT;
         boolean fits = font.width(text) <= room;
         List<FormattedCharSequence> lines = font.split(text, fits ? room : room - font.width("..."));
@@ -324,6 +371,47 @@ public class EditForm {
         if (hovered) {
             canvas.handCursor();
         }
+    }
+
+    private void drawChapters(PageCanvas canvas, Row row, int mouseX, int mouseY) {
+        canvas.text(label(row.field).getVisualOrderText(), MARGIN, row.y, Ink.ink().faded());
+        int y = row.y + LINE_HEIGHT;
+        String hovered = contains(row, mouseX, mouseY) ? entryAt(row, mouseY) : null;
+        for (String id : entries(row.field)) {
+            canvas.item(screen.tabs().icon(id), MARGIN, y);
+            drawName(canvas, screen.tabs().title(id), y, id.equals(hovered));
+            y += ENTRY_HEIGHT;
+        }
+    }
+
+    private void drawDyes(PageCanvas canvas, Row row, int mouseX, int mouseY) {
+        canvas.text(label(row.field).getVisualOrderText(), MARGIN, row.y, Ink.ink().faded());
+        DyeColor hovered = contains(row, mouseX, mouseY) ? dyeAt(row, mouseX, mouseY) : null;
+        for (DyeColor dye : DyeColor.values()) {
+            int x = MARGIN + dye.ordinal() % DYES_IN_A_ROW * DYE_SPACING;
+            int y = row.y + LINE_HEIGHT + dye.ordinal() / DYES_IN_A_ROW * DYE_SPACING;
+            boolean chosen = dye.getName().equals(value(row.field));
+            canvas.tinted(DYE, x, y - (chosen ? 2 : 0), DYE_SIZE, DYE_SIZE, Ink.ink().dyed(dye.getName()));
+            if (chosen) {
+                canvas.sprite(LINE, x, y + DYE_SIZE, DYE_SIZE, 1);
+            }
+        }
+        if (hovered != null) {
+            canvas.tooltip(Component.translatable("color.minecraft." + hovered.getName()));
+            canvas.handCursor();
+        }
+    }
+
+    private static DyeColor dyeAt(Row row, int x, int y) {
+        int column = (x - MARGIN) / DYE_SPACING;
+        int line = Math.floorDiv(y - row.y - LINE_HEIGHT, DYE_SPACING);
+        return line < 0 || column >= DYES_IN_A_ROW ? null
+                : Arrays.stream(DyeColor.values()).skip((long) line * DYES_IN_A_ROW + column).findFirst().orElse(null);
+    }
+
+    private String entryAt(Row row, int y) {
+        int index = Math.floorDiv(y - row.y - LINE_HEIGHT, ENTRY_HEIGHT);
+        return index < 0 ? null : entries(row.field).stream().skip(index).findFirst().orElse(null);
     }
 
     private static int kindX(int count, int index) {
@@ -346,16 +434,17 @@ public class EditForm {
             form.writeFirst();
             return form;
         }
-        int index = Math.floorDiv(y - row.y - LINE_HEIGHT, ENTRY_HEIGHT);
-        return entries(row.field).stream().skip(Math.max(0, index)).findFirst().filter(name -> index >= 0)
-                .map(name -> open(entry(row.field, name), name)).orElse(this);
+        String name = entryAt(row, y);
+        return name == null ? this : open(entry(row.field, name), name);
     }
 
     private void drawRow(PageCanvas canvas, Row row, int mouseX, int mouseY) {
         boolean hovered = contains(row, mouseX, mouseY);
         switch (row.field.input()) {
             case ENTRIES -> drawEntries(canvas, row, mouseX, mouseY);
-            case TAPED, STACKED, TICKED -> {
+            case CHAPTERS -> drawChapters(canvas, row, mouseX, mouseY);
+            case DYE -> drawDyes(canvas, row, mouseX, mouseY);
+            case TICK, STACKED -> {
                 Marks.box(canvas, MARGIN, row.y);
                 Marks.tick(canvas, MARGIN, row.y, isTicked(row.field) ? 1 : 0);
                 canvas.text(label(row.field).getVisualOrderText(), MARGIN + 16, row.y + 1, hovered ? Ink.ink().link() : Ink.ink().text());
@@ -385,9 +474,9 @@ public class EditForm {
                 }
             }
         }
-        if (hovered && row.field.input() != Field.Input.ENTRIES) {
-            String help = "marginalia.edit.help." + row.field.name();
-            boolean onLabel = !row.field.input().isWritten() || mouseY < row.y + LINE_HEIGHT;
+        if (hovered && row.field.input() != Field.Input.ENTRIES && row.field.input() != Field.Input.CHAPTERS) {
+            String help = "marginalia.edit.help." + row.field.label();
+            boolean onLabel = !row.field.input().isWritten() && row.field.input() != Field.Input.DYE || mouseY < row.y + LINE_HEIGHT;
             if (onLabel && !row.field.equals(active) && Language.getInstance().has(help)) {
                 canvas.tooltip(Component.translatable(help));
             }
@@ -422,12 +511,7 @@ public class EditForm {
     }
 
     private boolean isTicked(Field field) {
-        JsonElement value = json(field);
-        return switch (field.input()) {
-            case STACKED -> value == null;
-            case TICKED -> value != null && value.getAsBoolean();
-            default -> value == null || value.getAsBoolean();
-        };
+        return field.input() == Field.Input.STACKED ? json(field) == null : field.isTicked(json(field));
     }
 
     public boolean contains(int x, int y, int room) {
@@ -471,8 +555,17 @@ public class EditForm {
             case ENTRIES -> {
                 return clickEntries(clicked, x, y);
             }
-            case TAPED -> draft.set(path, field.path(), isTicked(field) ? new JsonPrimitive(false) : null);
-            case TICKED -> draft.set(path, field.path(), isTicked(field) ? null : new JsonPrimitive(true));
+            case CHAPTERS -> {
+                String id = entryAt(clicked, y);
+                return id == null ? this : chapter(id);
+            }
+            case DYE -> {
+                DyeColor dye = dyeAt(clicked, x, y);
+                if (dye != null) {
+                    draft.set(path, field.path(), dye.getName().equals(value(field)) ? null : new JsonPrimitive(dye.getName()));
+                }
+            }
+            case TICK -> draft.set(path, field.path(), isTicked(field) ? field.off() : field.on());
             case STACKED -> draft.set(path, field.path(), isTicked(field) ? corner() : null);
             case COLOUR -> draft.set(path, field.path(), new JsonPrimitive(Note.COLOURS.get(Math.clamp((x - MARGIN) / CHIP_GAP, 0, Note.COLOURS.size() - 1))));
             default -> {
@@ -515,6 +608,8 @@ public class EditForm {
     public void finish() {
         if (active != null && active.input() == Field.Input.NAME) {
             rename(typing.value());
+        } else if (active != null && active.input() == Field.Input.CHAPTER && otherChapters().anyMatch(typing.value()::equals)) {
+            draft.append(Settings.CHAPTERS, typing.value());
         }
         active = null;
         typing = null;
@@ -545,6 +640,10 @@ public class EditForm {
         return end < 0 ? typing.value().length() : end;
     }
 
+    private Stream<String> otherChapters() {
+        return ClientLibrary.library().chapters().keySet().stream().filter(id -> !draft.names(Settings.CHAPTERS).contains(id));
+    }
+
     private Stream<String> suggestions() {
         return switch (active.input()) {
             case ITEM -> Suggestions.items();
@@ -555,6 +654,7 @@ public class EditForm {
             case QUESTS -> Stream.concat(draft.names(Draft.QUESTS).stream().filter(name -> !name.equals(path.getLast())),
                     ClientLibrary.library().questIds().stream().filter(id -> !id.startsWith(Library.questId(chapter, ""))));
             case NAME -> draft.questsWithoutPage().stream();
+            case CHAPTER -> otherChapters();
             case STAT_KIND -> Suggestions.kindsOfStatistic();
             case STAT -> Suggestions.statistics(fields.stream().filter(field -> field.input() == Field.Input.STAT_KIND).map(this::value).findFirst().orElseThrow());
             case ADVANCEMENT -> Suggestions.advancements();
@@ -588,7 +688,7 @@ public class EditForm {
     }
 
     private void store(Field field, String text) {
-        if (field.input() == Field.Input.NAME) {
+        if (field.input() == Field.Input.NAME || field.input() == Field.Input.CHAPTER) {
             return;
         }
         JsonElement before = json(field);
