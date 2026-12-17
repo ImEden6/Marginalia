@@ -1,0 +1,31 @@
+{
+  "parent": "marginalia:item/journal_held",
+  "textures": {
+    "patch": "marginalia:item/journal_patch"
+  },
+  "elements": [
+    {
+      "from": [
+        4,
+        3.75,
+        8
+      ],
+      "to": [
+        9,
+        8.75,
+        8.1
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            10.0,
+            0.0,
+            15.0,
+            5.0
+          ],
+          "texture": "#patch"
+        }
+      }
+    }
+  ]
+}

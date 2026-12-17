@@ -1,0 +1,6 @@
+{
+  "parent": "marginalia:item/journal/fresh_spine",
+  "textures": {
+    "journal": "marginalia:item/journal_fresh_to_dye"
+  }
+}

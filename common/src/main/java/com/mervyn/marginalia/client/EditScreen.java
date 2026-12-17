@@ -111,6 +111,7 @@ public class EditScreen extends CanvasScreen {
     private String chapter;
     private int spread;
     private ChapterTabs tabs;
+    private Book shownBook;
     private int left;
     private int top;
     private int revision = -1;
@@ -253,7 +254,8 @@ public class EditScreen extends CanvasScreen {
             held = null;
             select(null);
         }
-        tabs = new ChapterTabs(library, library.books().get(book.bookId()));
+        shownBook = library.books().get(book.bookId());
+        tabs = new ChapterTabs(library, shownBook);
         knownProblems = Set.copyOf(library.problems());
         drawn = null;
     }
@@ -282,13 +284,13 @@ public class EditScreen extends CanvasScreen {
         drawnSpread = spread;
         try {
             Chapter parsed = BookCodecs.chapter(drawn);
-            Book parsedBook = BookCodecs.book(drawnBook);
+            shownBook = BookCodecs.book(drawnBook);
             Map<String, Book> books = new HashMap<>(ClientLibrary.library().books());
-            books.put(book.bookId(), parsedBook);
+            books.put(book.bookId(), shownBook);
             Map<String, Chapter> chapters = new HashMap<>(ClientLibrary.library().chapters());
             chapters.putAll(unsavedChapters());
             chapters.put(chapter, parsed);
-            tabs = new ChapterTabs(new Library(books, chapters), parsedBook);
+            tabs = new ChapterTabs(new Library(books, chapters), shownBook);
             List<String> problems = new Library(books, Map.copyOf(chapters)).problems();
             chapters.put(chapter, parsed.unlocked());
             Library library = new Library(books, chapters);
@@ -459,7 +461,7 @@ public class EditScreen extends CanvasScreen {
         }
         layOut();
         moments.frame(Util.getMillis(), true);
-        BookScreen.drawCover(canvas, width, height);
+        BookScreen.drawCover(canvas, width, height, shownBook);
         boolean covered = isOverForm(mouseX, mouseY) || held != null;
         int x = covered ? BookScreen.AWAY : mouseX - left;
         int y = covered ? BookScreen.AWAY : mouseY - top;

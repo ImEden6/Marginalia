@@ -1,0 +1,6 @@
+{
+  "parent": "marginalia:item/journal/worn_spine",
+  "textures": {
+    "journal": "marginalia:item/journal_worn_to_dye"
+  }
+}

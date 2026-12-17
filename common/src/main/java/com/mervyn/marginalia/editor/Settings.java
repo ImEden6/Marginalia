@@ -16,7 +16,8 @@ public class Settings {
 
     public static final List<Field> CHAPTER = List.of(must(Input.LINE, "title"), may(Input.ITEM, "icon"), may(Input.DYE, "tab_colour"));
 
-    public static final List<Field> BOOK = List.of(must(Input.LINE, "title"), must(Input.CHAPTERS, "chapters"), may(Input.CHAPTER, "chapter"),
+    public static final List<Field> BOOK = List.of(must(Input.LINE, "title"), may(Input.DYE, "cover_colour"), may(Input.ITEM, "patch"),
+            must(Input.CHAPTERS, "chapters"), may(Input.CHAPTER, "chapter"),
             off("give_on_first_join"), off("keep_on_death"), off("quick_open"),
             tick(null, new JsonPrimitive("player"), "progress").labelled("shared_progress"), tick(new JsonPrimitive("team"), null, "rewards").labelled("shared_rewards"));
 }

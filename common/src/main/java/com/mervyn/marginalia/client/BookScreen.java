@@ -31,12 +31,16 @@ import java.util.Map;
 public class BookScreen extends CanvasScreen {
 
     private static final Identifier COVER = Constants.id("book/cover");
+    private static final Identifier COVER_TO_DYE = Constants.id("book/cover_to_dye");
+    private static final Identifier PATCH = Constants.id("book/patch");
     private static final Identifier TAB = Constants.id("book/tab_index");
     private static final Identifier TAB_HOVERED = Constants.id("book/tab_index_hovered");
     private static final Identifier[] LEFT_PAGES = {Constants.id("book/page_left_0"), Constants.id("book/page_left_1"), Constants.id("book/page_left_2")};
     private static final Identifier[] RIGHT_PAGES = {Constants.id("book/page_right_0"), Constants.id("book/page_right_1"), Constants.id("book/page_right_2")};
     public static final int COVER_WIDTH = 320;
     static final int COVER_HEIGHT = 240;
+    private static final int PATCH_X = 146;
+    private static final int PATCH_Y = 4;
     private static final int EDGE = 12;
     private static final int CORNER = 26;
     private static final int LONGEST_FRAME = 50;
@@ -59,6 +63,7 @@ public class BookScreen extends CanvasScreen {
     private final String bookId;
     private final HeldJournal journal;
     private final NoteEditor editor;
+    private Book book;
     private Contents contents;
     private List<Page> index;
     private final Map<Integer, List<Page>> spreads = new HashMap<>();
@@ -129,8 +134,18 @@ public class BookScreen extends CanvasScreen {
         }
     }
 
-    static void drawCover(PageCanvas canvas, int width, int height) {
-        canvas.sprite(COVER, (width - COVER_WIDTH) / 2, (height - COVER_HEIGHT) / 2, COVER_WIDTH, COVER_HEIGHT);
+    static void drawCover(PageCanvas canvas, int width, int height, Book book) {
+        int x = (width - COVER_WIDTH) / 2;
+        int y = (height - COVER_HEIGHT) / 2;
+        canvas.sprite(COVER, x, y, COVER_WIDTH, COVER_HEIGHT);
+        if (!book.coverColour().isEmpty()) {
+            canvas.tinted(COVER_TO_DYE, x, y, COVER_WIDTH, COVER_HEIGHT, Ink.ink().dyed(book.coverColour()));
+        }
+        ItemStack patch = Patch.item(book);
+        if (!patch.isEmpty()) {
+            canvas.sprite(PATCH, x + PATCH_X, y + PATCH_Y, 28, 24);
+            canvas.item(patch, x + PATCH_X + 6, y + PATCH_Y + 4);
+        }
     }
 
     static void drawPaper(PageCanvas canvas, int spread, boolean right) {
@@ -175,7 +190,7 @@ public class BookScreen extends CanvasScreen {
 
     private void refresh() {
         Library library = ClientLibrary.library();
-        Book book = library.books().get(bookId);
+        book = library.books().get(bookId);
         if (book == null) {
             onClose();
             return;
@@ -252,7 +267,7 @@ public class BookScreen extends CanvasScreen {
         boolean still = turner.isStill();
         moments.frame(now, still);
 
-        drawCover(canvas, width, height);
+        drawCover(canvas, width, height, book);
         drawTabs(canvas, mouseX, mouseY, false);
         if (canEdit()) {
             boolean overPencil = isOverPencil(mouseX, mouseY);

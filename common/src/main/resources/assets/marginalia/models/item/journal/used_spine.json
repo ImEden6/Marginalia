@@ -42,7 +42,8 @@
             14.25,
             7.5
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         },
         "south": {
           "uv": [
@@ -51,7 +52,8 @@
             0.5,
             7.5
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         },
         "north": {
           "uv": [
@@ -60,7 +62,8 @@
             11.0,
             7.5
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         },
         "up": {
           "uv": [
@@ -70,7 +73,8 @@
             0.5
           ],
           "texture": "#journal",
-          "rotation": 90
+          "rotation": 90,
+          "tintindex": 0
         },
         "down": {
           "uv": [
@@ -80,7 +84,8 @@
             7.5
           ],
           "texture": "#journal",
-          "rotation": 90
+          "rotation": 90,
+          "tintindex": 0
         },
         "east": {
           "uv": [
@@ -89,7 +94,8 @@
             16.0,
             0.5
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         }
       }
     },
@@ -112,7 +118,8 @@
             14.0,
             1.25
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         },
         "up": {
           "uv": [
@@ -121,7 +128,8 @@
             16.0,
             0.5
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         },
         "down": {
           "uv": [
@@ -130,7 +138,8 @@
             16.0,
             0.5
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         },
         "north": {
           "uv": [
@@ -139,7 +148,8 @@
             16.0,
             0.5
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         },
         "south": {
           "uv": [
@@ -148,7 +158,8 @@
             16.0,
             0.5
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         }
       }
     },
@@ -171,7 +182,8 @@
             14.0,
             1.25
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         },
         "up": {
           "uv": [
@@ -180,7 +192,8 @@
             16.0,
             0.5
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         },
         "down": {
           "uv": [
@@ -189,7 +202,8 @@
             16.0,
             0.5
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         },
         "north": {
           "uv": [
@@ -198,7 +212,8 @@
             16.0,
             0.5
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         },
         "south": {
           "uv": [
@@ -207,7 +222,8 @@
             16.0,
             0.5
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         }
       }
     }

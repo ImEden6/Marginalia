@@ -1,0 +1,6 @@
+{
+  "parent": "marginalia:item/journal/used_back",
+  "textures": {
+    "journal": "marginalia:item/journal_used_to_dye"
+  }
+}

@@ -10,9 +10,11 @@ import com.mervyn.marginalia.core.Quest;
 import com.mervyn.marginalia.core.QuestProgress;
 import com.mervyn.marginalia.data.BookCodecs;
 import com.mervyn.marginalia.data.FileKind;
+import com.mervyn.marginalia.item.JournalItem;
 import com.mervyn.marginalia.network.BooksPayload;
 import com.mervyn.marginalia.network.ChapterPayload;
 import com.mervyn.marginalia.network.ProgressPayload;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -34,6 +36,11 @@ public class ClientLibrary {
 
     public static Library library() {
         return library;
+    }
+
+    public static Book book(ItemStack journal) {
+        String id = JournalItem.book(journal, library());
+        return id == null ? null : library().books().get(id);
     }
 
     public static String source(FileKind kind, String id) {

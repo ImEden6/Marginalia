@@ -42,7 +42,8 @@
             5.0,
             7.5
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         },
         "north": {
           "uv": [
@@ -51,7 +52,8 @@
             16.0,
             0.5
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         },
         "west": {
           "uv": [
@@ -60,7 +62,8 @@
             16.0,
             0.5
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         },
         "up": {
           "uv": [
@@ -69,7 +72,8 @@
             5.0,
             8.0
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         },
         "down": {
           "uv": [
@@ -78,7 +82,8 @@
             5.0,
             8.0
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         },
         "east": {
           "uv": [
@@ -87,7 +92,8 @@
             15.5,
             7.5
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         }
       }
     },
@@ -110,7 +116,8 @@
             5.5,
             6.75
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         },
         "north": {
           "uv": [
@@ -119,7 +126,8 @@
             16.0,
             0.5
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         },
         "west": {
           "uv": [
@@ -128,7 +136,8 @@
             16.0,
             0.5
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         },
         "up": {
           "uv": [
@@ -137,7 +146,8 @@
             5.5,
             8.0
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         },
         "down": {
           "uv": [
@@ -146,7 +156,8 @@
             5.5,
             8.0
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         },
         "east": {
           "uv": [
@@ -155,7 +166,8 @@
             15.5,
             6.75
           ],
-          "texture": "#journal"
+          "texture": "#journal",
+          "tintindex": 0
         }
       }
     },

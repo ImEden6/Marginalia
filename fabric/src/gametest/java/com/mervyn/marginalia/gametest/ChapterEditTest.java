@@ -19,11 +19,19 @@ import net.fabricmc.fabric.api.client.gametest.v1.TestInput;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.input.InputQuirks;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.storage.LevelResource;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 public class ChapterEditTest implements FabricClientGameTest {
 
@@ -78,9 +86,7 @@ public class ChapterEditTest implements FabricClientGameTest {
         input.typeChars("all");
         stopTyping();
         List<Field> fields = Settings.CHAPTER;
-        int dye = DyeColor.LIGHT_BLUE.ordinal();
-        clickSlip(fields, 0, EditForm.MARGIN + dye % EditForm.DYES_IN_A_ROW * EditForm.DYE_SPACING + 5,
-                rowBottom(fields, "tab_colour", 0) - rowHeight(field(fields, "tab_colour"), 0) + TextBlock.LINE_HEIGHT + dye / EditForm.DYES_IN_A_ROW * EditForm.DYE_SPACING + 5);
+        clickDye(fields, "tab_colour", 0, DyeColor.LIGHT_BLUE);
         context.takeScreenshot("chapter_slip");
         save("chapter_saved", library -> library.chapters().containsKey(NEW_CHAPTER) && library.books().get(BOOK).chapters().contains(NEW_CHAPTER));
         Chapter chapter = context.computeOnClient(minecraft -> ClientLibrary.library().chapters().get(NEW_CHAPTER));
@@ -139,7 +145,73 @@ public class ChapterEditTest implements FabricClientGameTest {
         clickSlip(Settings.BOOK, 1, EditForm.WIDTH / 2, rowBottom(Settings.BOOK, "title", 1) - 5);
         shortcut(InputConstants.KEY_A);
         input.typeChars("Pack guide");
+        clickSlip(Settings.BOOK, 1, EditForm.WIDTH / 2, rowBottom(Settings.BOOK, "patch", 1) - 5);
+        input.typeChars("minecraft:iron_pickaxe");
+        stopTyping();
+        clickDye(Settings.BOOK, "cover_colour", 1, DyeColor.BLUE);
+        context.takeScreenshot("cover_not_saved_yet");
         save("new_book_edited", library -> library.books().get(NEW_BOOK).title().equals(new Line("Pack guide", false)));
+        made = context.computeOnClient(minecraft -> ClientLibrary.library().books().get(NEW_BOOK));
+        check("the cover is blue with a pickaxe on it", made.coverColour().equals("blue") && made.patch().equals("minecraft:iron_pickaxe"));
+        context.setScreen(() -> null);
+        covers(game);
+    }
+
+    private void covers(TestSingleplayerContext game) {
+        Map<String, String> looks = Map.of(
+                "chest", "\"cover_colour\": \"red\", \"patch\": \"minecraft:chest\"",
+                "compass", "\"cover_colour\": \"yellow\", \"patch\": \"minecraft:compass\"",
+                "shiny", "\"cover_colour\": \"purple\", \"patch\": \"minecraft:enchanted_golden_apple\"",
+                "plain", "\"patch\": \"minecraft:bread\"",
+                "dyed", "\"cover_colour\": \"white\"",
+                "itself", "\"cover_colour\": \"black\", \"patch\": \"marginalia:journal\"");
+        game.getServer().runOnServer(server -> {
+            Path packs = server.getWorldPath(LevelResource.DATAPACK_DIR);
+            try (Stream<Path> files = Files.walk(packs)) {
+                Path folder = files.filter(file -> file.endsWith("mypack/marginalia/book")).findFirst().orElseThrow();
+                for (Map.Entry<String, String> look : looks.entrySet()) {
+                    Files.writeString(folder.resolve(look.getKey() + ".json"),
+                            "{\"schema_version\": 1, \"title\": \"A\", \"chapters\": [\"" + BOOK + "/underground\"], " + look.getValue() + "}");
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+        game.getServer().runCommand("reload");
+        context.waitFor(minecraft -> ClientLibrary.library().books().containsKey("mypack:itself"), 200);
+        for (String look : looks.keySet().stream().sorted().toList()) {
+            game.getServer().runCommand("give @a marginalia:journal[marginalia:book_id=\"mypack:" + look + "\"]");
+        }
+        game.getServer().runCommand("fill -4 -60 6 4 -57 6 smooth_stone");
+        String[] framed = {"guide", "chest", "compass", "shiny"};
+        for (int i = 0; i < framed.length; i++) {
+            String place = (2 - i) + " -58 5";
+            game.getServer().runCommand("summon item_frame " + place + " {block_pos:[I;" + place.replace(' ', ',') + "],Facing:2b,Item:{id:\"marginalia:journal\",components:{\"marginalia:book_id\":\"mypack:"
+                    + framed[i] + "\",\"marginalia:wear\":" + i * 33 + "}}}");
+        }
+        game.getServer().runCommand("time set noon");
+        game.getServer().runCommand("tp @a 0.5 -60 2 0 -16");
+        context.waitTicks(20);
+        context.takeScreenshot("covers_framed");
+        game.getServer().runCommand("tp @a 0.5 -60 -8.5 0 0");
+        context.waitTicks(10);
+        context.takeScreenshot("covers_in_hand");
+        context.runOnClient(minecraft -> minecraft.options.guiScale().set(4));
+        context.runOnClient(minecraft -> minecraft.setScreen(new InventoryScreen(minecraft.player)));
+        context.waitTicks(10);
+        context.takeScreenshot("covers_in_inventory");
+        context.setScreen(() -> null);
+        context.runOnClient(minecraft -> minecraft.options.guiScale().set(2));
+        input.pressKey(options -> options.keyUse);
+        context.waitForScreen(BookScreen.class);
+        context.waitTicks(20);
+        context.takeScreenshot("cover_blue_open");
+        context.setScreen(() -> null);
+    }
+
+    private void clickDye(List<Field> fields, String name, int chapters, DyeColor dye) {
+        clickSlip(fields, chapters, EditForm.MARGIN + dye.ordinal() % EditForm.DYES_IN_A_ROW * EditForm.DYE_SPACING + 5,
+                rowBottom(fields, name, chapters) - rowHeight(field(fields, name), chapters) + TextBlock.LINE_HEIGHT + dye.ordinal() / EditForm.DYES_IN_A_ROW * EditForm.DYE_SPACING + 5);
     }
 
     private Book book() {

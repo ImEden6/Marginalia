@@ -145,7 +145,9 @@ public class BookCodecs {
             Codec.BOOL.optionalFieldOf("keep_on_death", false).forGetter(Book::keepOnDeath),
             Codec.BOOL.optionalFieldOf("quick_open", false).forGetter(Book::quickOpen),
             SHARED.optionalFieldOf("progress", true).forGetter(Book::teamProgress),
-            SHARED.optionalFieldOf("rewards", false).forGetter(Book::teamRewards)
+            SHARED.optionalFieldOf("rewards", false).forGetter(Book::teamRewards),
+            DYE.optionalFieldOf("cover_colour", "").forGetter(Book::coverColour),
+            ITEM_ID.optionalFieldOf("patch", "").forGetter(Book::patch)
     ).apply(instance, Book::new));
 
     private static final Codec<Chapter> CHAPTER = RecordCodecBuilder.create(instance -> instance.group(

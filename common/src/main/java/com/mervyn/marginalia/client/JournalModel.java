@@ -1,8 +1,8 @@
 package com.mervyn.marginalia.client;
 
-import com.google.common.base.Suppliers;
 import com.mervyn.marginalia.Constants;
 import com.mervyn.marginalia.core.Annotations;
+import com.mervyn.marginalia.core.Book;
 import com.mervyn.marginalia.core.Note;
 import com.mervyn.marginalia.core.Opening;
 import com.mervyn.marginalia.core.Spot;
@@ -11,15 +11,10 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.block.dispatch.BlockModelRotation;
-import net.minecraft.client.renderer.item.CuboidItemModelWrapper;
 import net.minecraft.client.renderer.item.ItemModel;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.item.ModelRenderProperties;
-import net.minecraft.client.resources.model.ResolvedModel;
-import net.minecraft.client.resources.model.geometry.QuadCollection;
-import net.minecraft.client.resources.model.sprite.TextureSlots;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.Util;
@@ -31,14 +26,12 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
-import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
-import java.util.function.Supplier;
 
 public class JournalModel implements ItemModel {
 
@@ -48,24 +41,21 @@ public class JournalModel implements ItemModel {
     private static final float MIDDLE = 8 / 16F;
     private static final Map<LivingEntity, Map<HumanoidArm, Opening>> HELD = new WeakHashMap<>();
 
-    private record Part(QuadCollection quads, Supplier<Vector3fc[]> extents, ModelRenderProperties properties) {
+    private record Cover(ItemPart front, ItemPart back, ItemPart spine) {
 
-        static Part bake(Identifier id, BakingContext context) {
-            ResolvedModel model = context.blockModelBaker().getModel(id);
-            TextureSlots textures = model.getTopTextureSlots();
-            QuadCollection quads = model.bakeTopGeometry(textures, context.blockModelBaker(), BlockModelRotation.IDENTITY);
-            return new Part(quads, Suppliers.memoize(() -> CuboidItemModelWrapper.computeExtents(quads.getAll())),
-                    ModelRenderProperties.fromResolvedModel(context.blockModelBaker(), model, textures));
+        static Cover bake(CoverLook look, BakingContext context) {
+            return new Cover(ItemPart.bake(look.front, context), ItemPart.bake(look.back, context), ItemPart.bake(look.spine, context));
         }
     }
 
-    private record Stage(int from, float half, Part front, Part back, Part spine, Part strap, Part looseStrap) {
+    private record Stage(int from, float half, Cover cover, Cover coverToDye, ItemPart strap, ItemPart looseStrap) {
     }
 
     private final Unbaked look;
     private final List<Stage> stages;
-    private final Part ribbon;
-    private final Part note;
+    private final ItemPart ribbon;
+    private final ItemPart note;
+    private final Patch patch;
     private final Matrix4fc placed;
     private final float hinge;
     private final float centre;
@@ -78,10 +68,11 @@ public class JournalModel implements ItemModel {
         centre = look.centre / 16;
         widest = (float) Math.toRadians(look.opensTo);
         stages = look.stages.stream().map(stage -> new Stage(stage.from, stage.pages / 32F,
-                Part.bake(stage.front, context), Part.bake(stage.back, context), Part.bake(stage.spine, context),
-                Part.bake(stage.strap, context), Part.bake(stage.looseStrap, context))).toList();
-        ribbon = Part.bake(look.ribbon, context);
-        note = Part.bake(look.note, context);
+                Cover.bake(stage.cover, context), Cover.bake(stage.coverToDye, context),
+                ItemPart.bake(stage.strap, context), ItemPart.bake(stage.looseStrap, context))).toList();
+        ribbon = ItemPart.bake(look.ribbon, context);
+        note = ItemPart.bake(look.note, context);
+        patch = new Patch(look.patch, context);
     }
 
     @Override
@@ -103,15 +94,27 @@ public class JournalModel implements ItemModel {
         Matrix4f back = turned(whole.translate(open * (centre - hinge), 0, 0), -open * ((float) Math.PI - widest) / 2, 0);
         Matrix4f front = turned(new Matrix4f(back), -open * widest, 0);
         Matrix4f spine = turned(new Matrix4f(back), -open * widest / 2, open * (stage.half + 1 / 16F));
-        ModelRenderProperties properties = stage.back.properties;
-        add(output, stage.back, back, properties, displayContext);
-        add(output, stage.front, front, properties, displayContext);
-        add(output, stage.spine, spine, properties, displayContext);
-        add(output, open == 0 ? stage.strap : stage.looseStrap, back, properties, displayContext);
+        Book book = ClientLibrary.book(item);
+        boolean dyed = book != null && !book.coverColour().isEmpty();
+        Cover cover = dyed ? stage.coverToDye : stage.cover;
+        ModelRenderProperties properties = cover.back.properties();
+        List<ItemStackRenderState.LayerRenderState> leather = List.of(
+                cover.back.add(output, back, properties, displayContext),
+                cover.front.add(output, front, properties, displayContext),
+                cover.spine.add(output, spine, properties, displayContext));
+        if (dyed) {
+            int dye = Ink.ink().dyed(book.coverColour());
+            output.appendModelIdentityElement(dye);
+            leather.forEach(layer -> layer.tintLayers().add(dye));
+        }
+        (open == 0 ? stage.strap : stage.looseStrap).add(output, back, properties, displayContext);
+        if (book != null) {
+            patch.add(output, item, book, new Matrix4f(front).translate(0, 0, stage.half + 1 / 16F), properties, resolver, displayContext, level, owner, seed);
+        }
 
         look.ribbonPlaces.forEach((colour, x) -> {
             if (annotations.ribbons().containsKey(colour)) {
-                add(output, ribbon, new Matrix4f(back).translate(x / 16, 0, 0), properties, displayContext).tintLayers().add(Ink.ink().dyed(colour));
+                ribbon.add(output, new Matrix4f(back).translate(x / 16, 0, 0), properties, displayContext).tintLayers().add(Ink.ink().dyed(colour));
             }
         });
         List<Note> notes = annotations.notes();
@@ -120,22 +123,13 @@ public class JournalModel implements ItemModel {
             float down = (float) stuck.spot().y() / (Spot.PAGE_HEIGHT - Note.HEIGHT);
             float y = look.noteHighest + (look.noteLowest - look.noteHighest) * Math.clamp(down, 0, 1);
             float deep = stage.half * (i + 1) / (notes.size() + 1);
-            add(output, note, new Matrix4f(stuck.right() ? back : front).translate(0, y / 16, stuck.right() ? MIDDLE - deep : MIDDLE + deep), properties, displayContext)
+            note.add(output, new Matrix4f(stuck.right() ? back : front).translate(0, y / 16, stuck.right() ? MIDDLE - deep : MIDDLE + deep), properties, displayContext)
                     .tintLayers().add(Ink.ink().dyed(stuck.colour()));
         }
     }
 
     private Matrix4f turned(Matrix4f matrix, float angle, float outwards) {
         return matrix.translate(hinge, 0, MIDDLE).rotateY(angle).translate(-hinge - outwards, 0, -MIDDLE);
-    }
-
-    private static ItemStackRenderState.LayerRenderState add(ItemStackRenderState output, Part part, Matrix4fc transform, ModelRenderProperties properties, ItemDisplayContext displayContext) {
-        ItemStackRenderState.LayerRenderState layer = output.newLayer();
-        layer.setExtents(part.extents);
-        layer.setLocalTransform(transform);
-        properties.applyToLayer(layer, displayContext);
-        layer.prepareQuadList().addAll(part.quads.getAll());
-        return layer;
     }
 
     private static boolean isThirdPerson(ItemDisplayContext displayContext) {
@@ -153,20 +147,28 @@ public class JournalModel implements ItemModel {
         return HELD.computeIfAbsent(holder, someone -> new HashMap<>()).computeIfAbsent(arm, side -> new Opening()).move(reading, Util.getMillis(), millis);
     }
 
-    public record StageLook(int from, int pages, Identifier front, Identifier back, Identifier spine, Identifier strap, Identifier looseStrap) {
+    public record CoverLook(Identifier front, Identifier back, Identifier spine) {
+
+        private static final Codec<CoverLook> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Identifier.CODEC.fieldOf("front").forGetter(CoverLook::front),
+                Identifier.CODEC.fieldOf("back").forGetter(CoverLook::back),
+                Identifier.CODEC.fieldOf("spine").forGetter(CoverLook::spine)
+        ).apply(instance, CoverLook::new));
+    }
+
+    public record StageLook(int from, int pages, CoverLook cover, CoverLook coverToDye, Identifier strap, Identifier looseStrap) {
 
         private static final Codec<StageLook> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.intRange(0, 100).fieldOf("from").forGetter(StageLook::from),
                 ExtraCodecs.POSITIVE_INT.fieldOf("pages").forGetter(StageLook::pages),
-                Identifier.CODEC.fieldOf("front").forGetter(StageLook::front),
-                Identifier.CODEC.fieldOf("back").forGetter(StageLook::back),
-                Identifier.CODEC.fieldOf("spine").forGetter(StageLook::spine),
+                CoverLook.CODEC.fieldOf("cover").forGetter(StageLook::cover),
+                CoverLook.CODEC.fieldOf("cover_to_dye").forGetter(StageLook::coverToDye),
                 Identifier.CODEC.fieldOf("strap").forGetter(StageLook::strap),
                 Identifier.CODEC.fieldOf("loose_strap").forGetter(StageLook::looseStrap)
         ).apply(instance, StageLook::new));
     }
 
-    public record Unbaked(List<StageLook> stages, float hinge, float centre, float opensTo, Identifier ribbon, Map<String, Float> ribbonPlaces, Identifier note, float noteHighest, float noteLowest) implements ItemModel.Unbaked {
+    public record Unbaked(List<StageLook> stages, float hinge, float centre, float opensTo, Identifier ribbon, Map<String, Float> ribbonPlaces, Identifier note, float noteHighest, float noteLowest, Patch.Look patch) implements ItemModel.Unbaked {
 
         public static final MapCodec<Unbaked> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                 ExtraCodecs.nonEmptyList(StageLook.CODEC.listOf()).fieldOf("stages").forGetter(Unbaked::stages),
@@ -177,7 +179,8 @@ public class JournalModel implements ItemModel {
                 Codec.unboundedMap(Codec.STRING, Codec.FLOAT).fieldOf("ribbon_places").forGetter(Unbaked::ribbonPlaces),
                 Identifier.CODEC.fieldOf("note").forGetter(Unbaked::note),
                 Codec.FLOAT.fieldOf("note_highest").forGetter(Unbaked::noteHighest),
-                Codec.FLOAT.fieldOf("note_lowest").forGetter(Unbaked::noteLowest)
+                Codec.FLOAT.fieldOf("note_lowest").forGetter(Unbaked::noteLowest),
+                Patch.Look.CODEC.fieldOf("patch").forGetter(Unbaked::patch)
         ).apply(instance, Unbaked::new));
 
         @Override
@@ -187,9 +190,11 @@ public class JournalModel implements ItemModel {
 
         @Override
         public void resolveDependencies(Resolver resolver) {
-            stages.forEach(stage -> List.of(stage.front, stage.back, stage.spine, stage.strap, stage.looseStrap).forEach(resolver::markDependency));
+            stages.forEach(stage -> List.of(stage.cover.front, stage.cover.back, stage.cover.spine, stage.coverToDye.front, stage.coverToDye.back, stage.coverToDye.spine,
+                    stage.strap, stage.looseStrap).forEach(resolver::markDependency));
             resolver.markDependency(ribbon);
             resolver.markDependency(note);
+            resolver.markDependency(patch.model());
         }
 
         @Override
