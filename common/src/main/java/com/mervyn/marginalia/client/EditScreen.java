@@ -226,6 +226,10 @@ public class EditScreen extends CanvasScreen {
         form = settings;
     }
 
+    Book shownBook() {
+        return shownBook;
+    }
+
     private EditForm bookForm() {
         return EditForm.book(font, this, bookDraft());
     }
@@ -1005,7 +1009,7 @@ public class EditScreen extends CanvasScreen {
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
         if (held == null) {
-            if (form != null && form.isTyping()) {
+            if (form != null) {
                 form.drag((int) event.x() - formX(), (int) event.y() - formY());
             }
             return true;
@@ -1022,6 +1026,9 @@ public class EditScreen extends CanvasScreen {
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         if (held == null) {
+            if (form != null) {
+                form.release();
+            }
             return super.mouseReleased(event);
         }
         if (moved && !held.resizing) {

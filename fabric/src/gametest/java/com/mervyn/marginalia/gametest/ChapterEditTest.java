@@ -10,6 +10,8 @@ import com.mervyn.marginalia.core.Book;
 import com.mervyn.marginalia.core.Chapter;
 import com.mervyn.marginalia.core.Library;
 import com.mervyn.marginalia.core.Line;
+import com.mervyn.marginalia.core.Patch;
+import com.mervyn.marginalia.core.Spot;
 import com.mervyn.marginalia.editor.Field;
 import com.mervyn.marginalia.editor.Settings;
 import com.mervyn.marginalia.item.JournalItem;
@@ -43,6 +45,7 @@ public class ChapterEditTest implements FabricClientGameTest {
 
     private ClientGameTestContext context;
     private TestInput input;
+    private boolean patched;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -148,11 +151,19 @@ public class ChapterEditTest implements FabricClientGameTest {
         clickSlip(Settings.BOOK, 1, EditForm.WIDTH / 2, rowBottom(Settings.BOOK, "patch", 1) - 5);
         input.typeChars("minecraft:iron_pickaxe");
         stopTyping();
+        patched = true;
         clickDye(Settings.BOOK, "cover_colour", 1, DyeColor.BLUE);
         context.takeScreenshot("cover_not_saved_yet");
+        dragOnCover(5, 18, 17, 6);
+        dragOnCover(20, 11, 18, 9);
+        context.takeScreenshot("patch_moved");
+        shortcut(InputConstants.KEY_Z);
+        clickSlip(Settings.BOOK, 1, EditForm.MARGIN + 5, rowBottom(Settings.BOOK, "patch_at", 1) - EditForm.COVER_HEIGHT - 5);
+        context.takeScreenshot("patch_resize_undone");
+        shortcut(InputConstants.KEY_Y);
         save("new_book_edited", library -> library.books().get(NEW_BOOK).title().equals(new Line("Pack guide", false)));
         made = context.computeOnClient(minecraft -> ClientLibrary.library().books().get(NEW_BOOK));
-        check("the cover is blue with a pickaxe on it", made.coverColour().equals("blue") && made.patch().equals("minecraft:iron_pickaxe"));
+        check("the cover is blue with a pickaxe on it", made.coverColour().equals("blue") && made.patch().equals(new Patch("minecraft:iron_pickaxe", new Spot(10, 1), 8)));
         context.setScreen(() -> null);
         covers(game);
     }
@@ -160,9 +171,9 @@ public class ChapterEditTest implements FabricClientGameTest {
     private void covers(TestSingleplayerContext game) {
         Map<String, String> looks = Map.of(
                 "chest", "\"cover_colour\": \"red\", \"patch\": \"minecraft:chest\"",
-                "compass", "\"cover_colour\": \"yellow\", \"patch\": \"minecraft:compass\"",
+                "compass", "\"cover_colour\": \"yellow\", \"patch\": \"minecraft:compass\", \"patch_at\": [0, 0], \"patch_size\": 6",
                 "shiny", "\"cover_colour\": \"purple\", \"patch\": \"minecraft:enchanted_golden_apple\"",
-                "plain", "\"patch\": \"minecraft:bread\"",
+                "plain", "\"patch\": \"minecraft:bread\", \"patch_at\": [4, 14], \"patch_size\": 16",
                 "dyed", "\"cover_colour\": \"white\"",
                 "itself", "\"cover_colour\": \"black\", \"patch\": \"marginalia:journal\"");
         game.getServer().runOnServer(server -> {
@@ -183,7 +194,7 @@ public class ChapterEditTest implements FabricClientGameTest {
             game.getServer().runCommand("give @a marginalia:journal[marginalia:book_id=\"mypack:" + look + "\"]");
         }
         game.getServer().runCommand("fill -4 -60 6 4 -57 6 smooth_stone");
-        String[] framed = {"guide", "chest", "compass", "shiny"};
+        String[] framed = {"guide", "plain", "compass", "shiny"};
         for (int i = 0; i < framed.length; i++) {
             String place = (2 - i) + " -58 5";
             game.getServer().runCommand("summon item_frame " + place + " {block_pos:[I;" + place.replace(' ', ',') + "],Facing:2b,Item:{id:\"marginalia:journal\",components:{\"marginalia:book_id\":\"mypack:"
@@ -207,6 +218,21 @@ public class ChapterEditTest implements FabricClientGameTest {
         context.waitTicks(20);
         context.takeScreenshot("cover_blue_open");
         context.setScreen(() -> null);
+    }
+
+    private void dragOnCover(int fromX, int fromY, int toX, int toY) {
+        int left = EditForm.COVER_LEFT;
+        int top = rowBottom(Settings.BOOK, "patch_at", 1) - EditForm.COVER_HEIGHT;
+        int height = rowBottom(Settings.BOOK, Settings.BOOK.getLast().name(), 1) + EditForm.MARGIN;
+        int slipY = (Page.HEIGHT - height) / 2 + top;
+        BookScreenTest.hover(context, SLIP_X + left + fromX * EditForm.COVER_SCALE, slipY + fromY * EditForm.COVER_SCALE);
+        context.waitTicks(2);
+        input.holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(1);
+        BookScreenTest.hover(context, SLIP_X + left + toX * EditForm.COVER_SCALE, slipY + toY * EditForm.COVER_SCALE);
+        context.waitTicks(2);
+        input.releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(3);
     }
 
     private void clickDye(List<Field> fields, String name, int chapters, DyeColor dye) {
@@ -235,16 +261,17 @@ public class ChapterEditTest implements FabricClientGameTest {
         return fields.stream().filter(field -> field.name().equals(name)).findFirst().orElseThrow();
     }
 
-    private static int rowBottom(List<Field> fields, String name, int chapters) {
+    private int rowBottom(List<Field> fields, String name, int chapters) {
         return EditForm.MARGIN + TextBlock.LINE_HEIGHT + fields.subList(0, fields.indexOf(field(fields, name)) + 1).stream()
                 .mapToInt(field -> EditForm.ROW_GAP + rowHeight(field, chapters)).sum();
     }
 
-    private static int rowHeight(Field field, int chapters) {
+    private int rowHeight(Field field, int chapters) {
         return switch (field.input()) {
             case TICK -> TextBlock.LINE_HEIGHT + 1;
             case CHAPTERS -> TextBlock.LINE_HEIGHT + chapters * EditForm.ENTRY_HEIGHT;
             case DYE -> TextBlock.LINE_HEIGHT + 2 * EditForm.DYE_SPACING;
+            case PATCH_PLACE -> patched ? TextBlock.LINE_HEIGHT + EditForm.COVER_HEIGHT : -EditForm.ROW_GAP;
             default -> 2 * TextBlock.LINE_HEIGHT;
         };
     }

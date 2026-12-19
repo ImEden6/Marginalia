@@ -7,6 +7,7 @@ import com.mervyn.marginalia.core.Line;
 import com.mervyn.marginalia.core.Note;
 import com.mervyn.marginalia.core.Quest;
 import com.mervyn.marginalia.core.Spread;
+import com.mervyn.marginalia.core.Patch;
 import com.mervyn.marginalia.core.Spot;
 import com.mervyn.marginalia.core.Widget;
 import com.mervyn.marginalia.quest.AdvancementObjective;
@@ -59,6 +60,14 @@ public class BookCodecs {
             : DataResult.error(() -> "no entity named " + id + " that can be summoned"));
 
     private static final Codec<String> DYE = DyeColor.CODEC.xmap(DyeColor::getSerializedName, name -> DyeColor.byName(name, null));
+
+    private static final MapCodec<Patch> PATCH = RecordCodecBuilder.<Patch>mapCodec(instance -> instance.group(
+            ITEM_ID.optionalFieldOf("patch", Patch.NONE.item()).forGetter(Patch::item),
+            AnnotationCodecs.SPOT.optionalFieldOf("patch_at", Patch.NONE.at()).forGetter(Patch::at),
+            Codec.intRange(Patch.SMALLEST, Patch.LARGEST).optionalFieldOf("patch_size", Patch.NONE.size()).forGetter(Patch::size)
+    ).apply(instance, Patch::new)).validate(patch -> patch.fits()
+            ? DataResult.success(patch)
+            : DataResult.error(() -> "the patch goes over the edge of the cover, which is " + Patch.COVER_WIDTH + " by " + Patch.COVER_HEIGHT));
 
     private static final Codec<Widget.Picture> PICTURE = RecordCodecBuilder.create(instance -> instance.group(
             ID.fieldOf("texture").forGetter(Widget.Picture::texture),
@@ -147,7 +156,7 @@ public class BookCodecs {
             SHARED.optionalFieldOf("progress", true).forGetter(Book::teamProgress),
             SHARED.optionalFieldOf("rewards", false).forGetter(Book::teamRewards),
             DYE.optionalFieldOf("cover_colour", "").forGetter(Book::coverColour),
-            ITEM_ID.optionalFieldOf("patch", "").forGetter(Book::patch)
+            PATCH.forGetter(Book::patch)
     ).apply(instance, Book::new));
 
     private static final Codec<Chapter> CHAPTER = RecordCodecBuilder.create(instance -> instance.group(

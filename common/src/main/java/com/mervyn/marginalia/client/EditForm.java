@@ -5,9 +5,12 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.mervyn.marginalia.Constants;
+import com.mervyn.marginalia.core.Book;
 import com.mervyn.marginalia.core.Library;
 import com.mervyn.marginalia.core.Note;
+import com.mervyn.marginalia.core.Patch;
 import com.mervyn.marginalia.core.Quest;
+import com.mervyn.marginalia.core.Spot;
 import com.mervyn.marginalia.data.BookCodecs;
 import com.mervyn.marginalia.data.FileKind;
 import com.mervyn.marginalia.editor.Draft;
@@ -55,6 +58,17 @@ public class EditForm {
     public static final int DYE_SPACING = DYE_SIZE + 2;
     public static final int DYES_IN_A_ROW = INSIDE / DYE_SPACING;
     private static final int DYE_ROWS = Math.ceilDiv(DyeColor.values().length, DYES_IN_A_ROW);
+    private static final Identifier COVER = Constants.id("edit/cover");
+    private static final Identifier COVER_TO_DYE = Constants.id("edit/cover_to_dye");
+    private static final Identifier COVER_STRAP = Constants.id("edit/cover_strap");
+    private static final Identifier COVER_PATCH = Constants.id("edit/cover_patch");
+    private static final Identifier HANDLE = Constants.id("edit/handle");
+    private static final int HANDLE_REACH = 4;
+    public static final int COVER_SCALE = 2;
+    private static final int COVER_SPINE = 2 * COVER_SCALE;
+    public static final int COVER_LEFT = (WIDTH - Patch.COVER_WIDTH * COVER_SCALE) / 2;
+    public static final int COVER_HEIGHT = Patch.COVER_HEIGHT * COVER_SCALE;
+    private static final float ITEM_ON_PATCH = 0.85F;
     private static final int PINNED_HEIGHT = 60;
     public static final int ICON = 16;
     public static final int ENTRY_HEIGHT = 18;
@@ -76,6 +90,9 @@ public class EditForm {
     private record Row(Field field, int y, int height) {
     }
 
+    private record Grip(boolean resizing, int x, int y) {
+    }
+
     private final Font font;
     private final EditScreen screen;
     private final Draft draft;
@@ -92,6 +109,7 @@ public class EditForm {
     private List<String> hints = List.of();
     private int scroll;
     private boolean dragging;
+    private Grip grip;
 
     private EditForm(Font font, EditScreen screen, Draft draft, String chapter, Draft.Place place, EditForm parent, Component title, List<Field> fields, List<String> path) {
         this.font = font;
@@ -160,10 +178,10 @@ public class EditForm {
         return active != null;
     }
 
-    private static JsonArray corner() {
+    private static JsonArray at(int x, int y) {
         JsonArray at = new JsonArray();
-        at.add(Page.MARGIN);
-        at.add(Page.MARGIN);
+        at.add(x);
+        at.add(y);
         return at;
     }
 
@@ -226,12 +244,16 @@ public class EditForm {
         List<Row> rows = new ArrayList<>();
         int y = MARGIN + LINE_HEIGHT + ROW_GAP;
         for (Field field : fields) {
+            if (field.input() == Field.Input.PATCH_PLACE && SewnPatch.item(screen.shownBook()).isEmpty()) {
+                continue;
+            }
             int height = switch (field.input()) {
                 case TICK, STACKED, NUMBER -> LINE_HEIGHT + 1;
                 case ENTRIES -> LINE_HEIGHT + (entries(field).size() + 1) * ENTRY_HEIGHT;
                 case CHAPTERS -> LINE_HEIGHT + entries(field).size() * ENTRY_HEIGHT;
                 case COLOUR -> 16;
                 case DYE -> LINE_HEIGHT + DYE_ROWS * DYE_SPACING;
+                case PATCH_PLACE -> LINE_HEIGHT + COVER_HEIGHT;
                 default -> (1 + (field.equals(active) ? typing.getLineCount() : Math.max(1, font.split(Component.literal(value(field)), INSIDE).size()))) * LINE_HEIGHT;
             };
             rows.add(new Row(field, y, height));
@@ -402,6 +424,64 @@ public class EditForm {
         }
     }
 
+    private void drawPatchPlace(PageCanvas canvas, Row row, int mouseX, int mouseY) {
+        canvas.text(label(row.field).getVisualOrderText(), MARGIN, row.y, Ink.ink().faded());
+        Book book = screen.shownBook();
+        int top = row.y + LINE_HEIGHT;
+        int left = COVER_LEFT - COVER_SPINE;
+        int width = COVER_SPINE + Patch.COVER_WIDTH * COVER_SCALE;
+        canvas.sprite(COVER, left, top, width, COVER_HEIGHT);
+        if (!book.coverColour().isEmpty()) {
+            canvas.tinted(COVER_TO_DYE, left, top, width, COVER_HEIGHT, Ink.ink().dyed(book.coverColour()));
+        }
+        int x = COVER_LEFT + book.patch().at().x() * COVER_SCALE;
+        int y = top + book.patch().at().y() * COVER_SCALE;
+        int size = book.patch().size() * COVER_SCALE;
+        canvas.sprite(COVER_PATCH, x, y, size, size);
+        float itemSize = size * ITEM_ON_PATCH;
+        canvas.push();
+        canvas.move(x + (size - itemSize) / 2, y + (size - itemSize) / 2);
+        canvas.stretch(itemSize / 16, itemSize / 16);
+        canvas.item(SewnPatch.item(book), 0, 0);
+        canvas.pop();
+        canvas.sprite(COVER_STRAP, left, top, width, COVER_HEIGHT);
+        canvas.sprite(HANDLE, x + size - 2, y + size - 2, 5, 5);
+        Grip over = grip == null ? gripAt(row, mouseX, mouseY) : grip;
+        if (over != null && over.resizing) {
+            canvas.dragCursor();
+        } else if (over != null) {
+            canvas.grabCursor();
+        }
+        boolean onCover = mouseX >= left && mouseX < left + width && mouseY >= top;
+        if (grip == null && !onCover && contains(row, mouseX, mouseY)) {
+            canvas.tooltip(Component.translatable("marginalia.edit.help." + row.field.label()));
+        }
+    }
+
+    private Grip gripAt(Row row, int mouseX, int mouseY) {
+        Patch patch = screen.shownBook().patch();
+        int x = mouseX - COVER_LEFT - patch.at().x() * COVER_SCALE;
+        int y = mouseY - row.y - LINE_HEIGHT - patch.at().y() * COVER_SCALE;
+        int size = patch.size() * COVER_SCALE;
+        if (Math.abs(x - size) <= HANDLE_REACH && Math.abs(y - size) <= HANDLE_REACH) {
+            return new Grip(true, x - size, y - size);
+        }
+        return x >= 0 && y >= 0 && x < size && y < size ? new Grip(false, x, y) : null;
+    }
+
+    private void dragPatch(Row row, int mouseX, int mouseY) {
+        Patch patch = screen.shownBook().patch();
+        int x = Math.round((float) (mouseX - grip.x - COVER_LEFT) / COVER_SCALE);
+        int y = Math.round((float) (mouseY - grip.y - row.y - LINE_HEIGHT) / COVER_SCALE);
+        if (grip.resizing) {
+            int size = patch.resizedTo(Math.max(x - patch.at().x(), y - patch.at().y()));
+            draft.set(path, Settings.PATCH_SIZE, size == Patch.NONE.size() ? null : new JsonPrimitive(size));
+        } else {
+            Spot spot = patch.movedTo(x, y);
+            draft.set(path, row.field.path(), spot.equals(Patch.NONE.at()) ? null : at(spot.x(), spot.y()));
+        }
+    }
+
     private static DyeColor dyeAt(Row row, int x, int y) {
         int column = (x - MARGIN) / DYE_SPACING;
         int line = Math.floorDiv(y - row.y - LINE_HEIGHT, DYE_SPACING);
@@ -444,6 +524,7 @@ public class EditForm {
             case ENTRIES -> drawEntries(canvas, row, mouseX, mouseY);
             case CHAPTERS -> drawChapters(canvas, row, mouseX, mouseY);
             case DYE -> drawDyes(canvas, row, mouseX, mouseY);
+            case PATCH_PLACE -> drawPatchPlace(canvas, row, mouseX, mouseY);
             case TICK, STACKED -> {
                 Marks.box(canvas, MARGIN, row.y);
                 Marks.tick(canvas, MARGIN, row.y, isTicked(row.field) ? 1 : 0);
@@ -474,7 +555,7 @@ public class EditForm {
                 }
             }
         }
-        if (hovered && row.field.input() != Field.Input.ENTRIES && row.field.input() != Field.Input.CHAPTERS) {
+        if (hovered && row.field.input() != Field.Input.ENTRIES && row.field.input() != Field.Input.CHAPTERS && row.field.input() != Field.Input.PATCH_PLACE) {
             String help = "marginalia.edit.help." + row.field.label();
             boolean onLabel = !row.field.input().isWritten() && row.field.input() != Field.Input.DYE || mouseY < row.y + LINE_HEIGHT;
             if (onLabel && !row.field.equals(active) && Language.getInstance().has(help)) {
@@ -565,8 +646,9 @@ public class EditForm {
                     draft.set(path, field.path(), dye.getName().equals(value(field)) ? null : new JsonPrimitive(dye.getName()));
                 }
             }
+            case PATCH_PLACE -> grip = gripAt(clicked, x, y);
             case TICK -> draft.set(path, field.path(), isTicked(field) ? field.off() : field.on());
-            case STACKED -> draft.set(path, field.path(), isTicked(field) ? corner() : null);
+            case STACKED -> draft.set(path, field.path(), isTicked(field) ? at(Page.MARGIN, Page.MARGIN) : null);
             case COLOUR -> draft.set(path, field.path(), new JsonPrimitive(Note.COLOURS.get(Math.clamp((x - MARGIN) / CHIP_GAP, 0, Note.COLOURS.size() - 1))));
             default -> {
                 if (!field.equals(active)) {
@@ -581,9 +663,20 @@ public class EditForm {
     }
 
     public void drag(int x, int mouseY) {
+        if (grip != null) {
+            rows().stream().filter(row -> row.field.input() == Field.Input.PATCH_PLACE).forEach(row -> dragPatch(row, x, mouseY + scroll));
+        }
         if (dragging) {
             rows().stream().filter(row -> row.field.equals(active)).forEach(row -> seek(row, x, mouseY + scroll, true));
             hint();
+        }
+    }
+
+    public void release() {
+        dragging = false;
+        if (grip != null) {
+            grip = null;
+            draft.endStep();
         }
     }
 
@@ -613,6 +706,8 @@ public class EditForm {
         }
         active = null;
         typing = null;
+        dragging = false;
+        grip = null;
         hints = List.of();
         draft.endStep();
     }

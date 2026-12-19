@@ -55,7 +55,7 @@ public class JournalModel implements ItemModel {
     private final List<Stage> stages;
     private final ItemPart ribbon;
     private final ItemPart note;
-    private final Patch patch;
+    private final SewnPatch patch;
     private final Matrix4fc placed;
     private final float hinge;
     private final float centre;
@@ -72,7 +72,7 @@ public class JournalModel implements ItemModel {
                 ItemPart.bake(stage.strap, context), ItemPart.bake(stage.looseStrap, context))).toList();
         ribbon = ItemPart.bake(look.ribbon, context);
         note = ItemPart.bake(look.note, context);
-        patch = new Patch(look.patch, context);
+        patch = new SewnPatch(look.patch, context);
     }
 
     @Override
@@ -168,7 +168,7 @@ public class JournalModel implements ItemModel {
         ).apply(instance, StageLook::new));
     }
 
-    public record Unbaked(List<StageLook> stages, float hinge, float centre, float opensTo, Identifier ribbon, Map<String, Float> ribbonPlaces, Identifier note, float noteHighest, float noteLowest, Patch.Look patch) implements ItemModel.Unbaked {
+    public record Unbaked(List<StageLook> stages, float hinge, float centre, float opensTo, Identifier ribbon, Map<String, Float> ribbonPlaces, Identifier note, float noteHighest, float noteLowest, SewnPatch.Look patch) implements ItemModel.Unbaked {
 
         public static final MapCodec<Unbaked> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                 ExtraCodecs.nonEmptyList(StageLook.CODEC.listOf()).fieldOf("stages").forGetter(Unbaked::stages),
@@ -180,7 +180,7 @@ public class JournalModel implements ItemModel {
                 Identifier.CODEC.fieldOf("note").forGetter(Unbaked::note),
                 Codec.FLOAT.fieldOf("note_highest").forGetter(Unbaked::noteHighest),
                 Codec.FLOAT.fieldOf("note_lowest").forGetter(Unbaked::noteLowest),
-                Patch.Look.CODEC.fieldOf("patch").forGetter(Unbaked::patch)
+                SewnPatch.Look.CODEC.fieldOf("patch").forGetter(Unbaked::patch)
         ).apply(instance, Unbaked::new));
 
         @Override

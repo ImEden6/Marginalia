@@ -24,7 +24,7 @@ class LibraryTest {
 
     private static Library library(Spread... spreads) {
         return new Library(
-                Map.of("a:book", new Book(Line.EMPTY, List.of("a:one"), false, false, false, true, false, "", "")),
+                Map.of("a:book", new Book(Line.EMPTY, List.of("a:one"), false, false, false, true, false, "", Patch.NONE)),
                 Map.of("a:one", new Chapter(Line.EMPTY, "", "", Map.of("logs", LOGS), List.of(spreads))));
     }
 
@@ -46,18 +46,18 @@ class LibraryTest {
                 spread("x", new Widget.QuestEntry("stone")),
                 spread("x", new Widget.Text(new Line("[go](#nowhere)", false)))).problems();
         assertEquals(3, problems.size());
-        assertEquals(1, new Library(Map.of("b", new Book(Line.EMPTY, List.of("missing"), false, false, false, true, false, "", "")), Map.of()).problems().size());
+        assertEquals(1, new Library(Map.of("b", new Book(Line.EMPTY, List.of("missing"), false, false, false, true, false, "", Patch.NONE)), Map.of()).problems().size());
     }
 
     @Test
     void countsHowMuchOfABookIsDone() {
         Library library = new Library(Map.of(), Map.of("a:one", new Chapter(Line.EMPTY, "", "", Map.of("logs", LOGS, "stone", LOGS, "iron", LOGS), List.of())));
-        Book book = new Book(Line.EMPTY, List.of("a:one", "a:gone"), false, false, false, true, false, "", "");
+        Book book = new Book(Line.EMPTY, List.of("a:one", "a:gone"), false, false, false, true, false, "", Patch.NONE);
         QuestProgress finished = QuestProgress.EMPTY.finish(LOGS, Set.of());
         assertEquals(0, library.percentDone(book, quest -> QuestProgress.EMPTY));
         assertEquals(33, library.percentDone(book, quest -> quest.equals("a:one#logs") ? finished : QuestProgress.EMPTY));
         assertEquals(100, library.percentDone(book, quest -> finished));
-        assertEquals(0, library.percentDone(new Book(Line.EMPTY, List.of(), false, false, false, true, false, "", ""), quest -> finished));
+        assertEquals(0, library.percentDone(new Book(Line.EMPTY, List.of(), false, false, false, true, false, "", Patch.NONE), quest -> finished));
     }
 
     private static Widget.Image image(int width) {

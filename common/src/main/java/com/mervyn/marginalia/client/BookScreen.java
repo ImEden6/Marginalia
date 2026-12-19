@@ -141,7 +141,7 @@ public class BookScreen extends CanvasScreen {
         if (!book.coverColour().isEmpty()) {
             canvas.tinted(COVER_TO_DYE, x, y, COVER_WIDTH, COVER_HEIGHT, Ink.ink().dyed(book.coverColour()));
         }
-        ItemStack patch = Patch.item(book);
+        ItemStack patch = SewnPatch.item(book);
         if (!patch.isEmpty()) {
             canvas.sprite(PATCH, x + PATCH_X, y + PATCH_Y, 28, 24);
             canvas.item(patch, x + PATCH_X + 6, y + PATCH_Y + 4);

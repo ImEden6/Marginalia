@@ -21,13 +21,13 @@ public class JournalIcon implements ItemModel {
 
     private final ItemPart icon;
     private final ItemPart iconToDye;
-    private final Patch patch;
+    private final SewnPatch patch;
     private final Matrix4fc placed;
 
     private JournalIcon(Unbaked look, BakingContext context, Matrix4fc placed) {
         icon = ItemPart.bake(look.icon, context);
         iconToDye = ItemPart.bake(look.iconToDye, context);
-        patch = new Patch(look.patch, context);
+        patch = new SewnPatch(look.patch, context);
         this.placed = placed;
     }
 
@@ -48,12 +48,12 @@ public class JournalIcon implements ItemModel {
         patch.add(output, item, book, placed, icon.properties(), resolver, displayContext, level, owner, seed);
     }
 
-    public record Unbaked(Identifier icon, Identifier iconToDye, Patch.Look patch) implements ItemModel.Unbaked {
+    public record Unbaked(Identifier icon, Identifier iconToDye, SewnPatch.Look patch) implements ItemModel.Unbaked {
 
         public static final MapCodec<Unbaked> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                 Identifier.CODEC.fieldOf("icon").forGetter(Unbaked::icon),
                 Identifier.CODEC.fieldOf("icon_to_dye").forGetter(Unbaked::iconToDye),
-                Patch.Look.CODEC.fieldOf("patch").forGetter(Unbaked::patch)
+                SewnPatch.Look.CODEC.fieldOf("patch").forGetter(Unbaked::patch)
         ).apply(instance, Unbaked::new));
 
         @Override

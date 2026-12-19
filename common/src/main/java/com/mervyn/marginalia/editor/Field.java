@@ -9,14 +9,14 @@ public record Field(Input input, boolean needed, List<String> path, JsonPrimitiv
 
     public enum Input {
         LINE, WORDS, NUMBER, COLOUR, NAME,
-        TICK, STACKED, DYE,
+        TICK, STACKED, DYE, PATCH_PLACE,
         ITEM, ITEM_OR_TAG, ENTITY, PICTURE, NOTE_PICTURE,
         QUEST, QUESTS, ENTRIES, CHAPTER, CHAPTERS,
         STAT_KIND, STAT, ADVANCEMENT, DIMENSION, BIOMES, STRUCTURES, LOOT_TABLE;
 
         public boolean isWritten() {
             return switch (this) {
-                case TICK, STACKED, COLOUR, DYE, ENTRIES, CHAPTERS -> false;
+                case TICK, STACKED, COLOUR, DYE, PATCH_PLACE, ENTRIES, CHAPTERS -> false;
                 default -> true;
             };
         }
