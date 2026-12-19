@@ -2,6 +2,7 @@ package com.mervyn.marginalia;
 
 import com.mervyn.marginalia.command.JournalCommand;
 import com.mervyn.marginalia.data.BookFiles;
+import com.mervyn.marginalia.data.FileWatcher;
 import com.mervyn.marginalia.item.JournalNotes;
 import com.mervyn.marginalia.item.ModItems;
 import com.mervyn.marginalia.network.Payloads;
@@ -42,6 +43,7 @@ public class MarginaliaFabric implements ModInitializer {
         });
         ServerPlayerEvents.LEAVE.register(QuestEvents::measure);
         ServerTickEvents.END_SERVER_TICK.register(QuestEvents::tick);
+        ServerTickEvents.END_SERVER_TICK.register(FileWatcher::tick);
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(output -> output.accept(ModItems.JOURNAL.get()));
         Payloads.register(new Payloads.Registrar() {
             @Override

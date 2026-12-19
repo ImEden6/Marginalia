@@ -12,8 +12,10 @@ import net.minecraft.util.profiling.ProfilerFiller;
 
 import java.io.Reader;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
 
@@ -22,14 +24,16 @@ public class BookFiles extends SimplePreparableReloadListener<BookFiles.Loaded> 
     public static final Identifier ID = Constants.id("books");
     public static final int MAX_LENGTH = 300_000;
 
-    public record Loaded(Library library, Map<String, String> books, Map<String, String> chapters, List<String> problems) {
+    public record Loaded(Library library, Map<String, String> books, Map<String, String> chapters, List<String> problems, Set<Identifier> broken) {
+
+        private static final Loaded NOTHING = new Loaded(Library.EMPTY, Map.of(), Map.of(), List.of(), Set.of());
 
         public String source(FileKind kind, String id) {
             return (kind == FileKind.BOOK ? books : chapters).get(id);
         }
     }
 
-    private static volatile Loaded loaded = new Loaded(Library.EMPTY, Map.of(), Map.of(), List.of());
+    private static volatile Loaded loaded = Loaded.NOTHING;
 
     public static Loaded loaded() {
         return loaded;
@@ -37,18 +41,19 @@ public class BookFiles extends SimplePreparableReloadListener<BookFiles.Loaded> 
 
     @Override
     protected Loaded prepare(ResourceManager manager, ProfilerFiller profiler) {
-        return read(manager);
+        return read(manager, Loaded.NOTHING);
     }
 
-    private static Loaded read(ResourceManager manager) {
+    private static Loaded read(ResourceManager manager, Loaded last) {
         List<String> problems = new ArrayList<>();
+        Set<Identifier> broken = new HashSet<>();
         Map<String, String> books = new TreeMap<>();
         Map<String, String> chapters = new TreeMap<>();
         Library library = new Library(
-                read(manager, FileKind.BOOK.folder(), BookCodecs::book, books, problems),
-                read(manager, FileKind.CHAPTER.folder(), BookCodecs::chapter, chapters, problems));
+                read(manager, FileKind.BOOK, BookCodecs::book, last.library.books(), last.books, books, problems, broken),
+                read(manager, FileKind.CHAPTER, BookCodecs::chapter, last.library.chapters(), last.chapters, chapters, problems, broken));
         problems.addAll(library.problems());
-        return new Loaded(library, books, chapters, problems);
+        return new Loaded(library, books, chapters, problems, broken);
     }
 
     @Override
@@ -56,8 +61,13 @@ public class BookFiles extends SimplePreparableReloadListener<BookFiles.Loaded> 
         use(loaded);
     }
 
-    public static void readAgain(ResourceManager manager) {
-        use(read(manager));
+    public static boolean readAgain(ResourceManager manager) {
+        Loaded fresh = read(manager, loaded);
+        if (fresh.books.equals(loaded.books) && fresh.chapters.equals(loaded.chapters) && fresh.problems.equals(loaded.problems)) {
+            return false;
+        }
+        use(fresh);
+        return true;
     }
 
     private static void use(Loaded loaded) {
@@ -66,7 +76,9 @@ public class BookFiles extends SimplePreparableReloadListener<BookFiles.Loaded> 
         Constants.LOG.info("Loaded {} quest books and {} chapters", loaded.books().size(), loaded.chapters().size());
     }
 
-    private static <T> Map<String, T> read(ResourceManager manager, String folder, Function<JsonObject, T> parser, Map<String, String> sources, List<String> problems) {
+    private static <T> Map<String, T> read(ResourceManager manager, FileKind kind, Function<JsonObject, T> parser, Map<String, T> last, Map<String, String> lastSources,
+                                           Map<String, String> sources, List<String> problems, Set<Identifier> broken) {
+        String folder = kind.folder();
         Map<String, T> parsed = new TreeMap<>();
         for (Map.Entry<Identifier, Resource> file : manager.listResources(folder, path -> path.getPath().endsWith(".json")).entrySet()) {
             String path = file.getKey().getPath();
@@ -82,6 +94,11 @@ public class BookFiles extends SimplePreparableReloadListener<BookFiles.Loaded> 
                 sources.put(id, source);
             } catch (Exception e) {
                 problems.add(file.getKey() + ": " + e.getMessage());
+                broken.add(file.getKey());
+                if (last.containsKey(id)) {
+                    parsed.put(id, last.get(id));
+                    sources.put(id, lastSources.get(id));
+                }
             }
         }
         return parsed;

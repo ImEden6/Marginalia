@@ -35,6 +35,7 @@
   "marginalia.no_book": "This journal is blank",
   "marginalia.unknown_book": "There is no book called %s here",
   "marginalia.problems": "Quest books: %s problem(s) while loading. First one: %s",
+  "marginalia.problems.changed": "Quest books: %s problem(s) after that change. A file that can't be read keeps its last working version. First one: %s",
   "marginalia.edit": "Edit these pages",
   "marginalia.edit.book": "Book settings",
   "marginalia.edit.chapter": "Chapter settings",

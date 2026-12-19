@@ -139,7 +139,8 @@ public class BookSaver {
 
     private static Path write(MinecraftServer server, FileKind kind, String id, JsonObject json) throws IOException {
         Identifier file = kind.file(id);
-        if (BookFiles.loaded().source(kind, id) == null && server.getResourceManager().getResource(file).isPresent()) {
+        boolean unread = BookFiles.loaded().source(kind, id) == null && server.getResourceManager().getResource(file).isPresent();
+        if (unread || BookFiles.loaded().broken().contains(file)) {
             throw new IllegalArgumentException(file + " is there already but can't be read, fix or delete it first");
         }
         Path packs = server.getWorldPath(LevelResource.DATAPACK_DIR);

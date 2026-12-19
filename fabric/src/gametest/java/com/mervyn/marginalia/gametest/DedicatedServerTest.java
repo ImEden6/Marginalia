@@ -16,6 +16,8 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.LevelResource;
 
+import java.nio.file.Path;
+
 import static com.mervyn.marginalia.gametest.BookScreenTest.check;
 import static com.mervyn.marginalia.gametest.BookScreenTest.hover;
 
@@ -76,6 +78,10 @@ public class DedicatedServerTest implements FabricClientGameTest {
             check("the book is still open", context.computeOnClient(minecraft -> minecraft.screen instanceof BookScreen));
             check("progress survived the reload", context.computeOnClient(minecraft -> ClientLibrary.progress(LOGS).complete()));
             context.takeScreenshot("server_after_reload");
+            Path file = server.computeOnServer(running -> running.getWorldPath(LevelResource.DATAPACK_DIR).resolve("edited/data/fieldnotes/marginalia/chapter/journal/first_steps.json"));
+            FileWatchTest.write(file, FileWatchTest.read(file).replace("\"Edited\"", "\"By hand\""));
+            context.waitTicks(60);
+            check("files are only watched where editing is allowed", server.computeOnServer(running -> BookFiles.loaded().library().chapters().get(CHAPTER).title().text().equals("Edited")));
             context.setScreen(() -> null);
         }
     }

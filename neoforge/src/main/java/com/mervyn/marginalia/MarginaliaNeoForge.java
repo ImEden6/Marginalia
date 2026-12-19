@@ -2,6 +2,7 @@ package com.mervyn.marginalia;
 
 import com.mervyn.marginalia.command.JournalCommand;
 import com.mervyn.marginalia.data.BookFiles;
+import com.mervyn.marginalia.data.FileWatcher;
 import com.mervyn.marginalia.item.JournalNotes;
 import com.mervyn.marginalia.item.ModItems;
 import com.mervyn.marginalia.network.Payloads;
@@ -47,7 +48,10 @@ public class MarginaliaNeoForge {
             }
         });
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> QuestEvents.measure((ServerPlayer) event.getEntity()));
-        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> QuestEvents.tick(event.getServer()));
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> {
+            QuestEvents.tick(event.getServer());
+            FileWatcher.tick(event.getServer());
+        });
     }
 
     private static void fillCreativeTabs(BuildCreativeModeTabContentsEvent event) {

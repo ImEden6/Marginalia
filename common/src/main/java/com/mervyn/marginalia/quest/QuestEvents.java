@@ -24,6 +24,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
@@ -58,12 +59,18 @@ public class QuestEvents {
     public static void sync(ServerPlayer player) {
         BookFiles.Loaded loaded = BookFiles.loaded();
         sendBooks(player);
-        MinecraftServer server = player.level().getServer();
         SHOWN.put(player.getUUID(), seen(player));
         Services.NETWORK.toPlayer(player, new ProgressPayload(SHOWN.get(player.getUUID()), true));
-        if (!loaded.problems().isEmpty() && server.getPlayerList().isOp(player.nameAndId())) {
-            player.sendSystemMessage(Component.translatable("marginalia.problems", loaded.problems().size(), loaded.problems().getFirst())
-                    .withStyle(ChatFormatting.RED));
+        report(player, "marginalia.problems", loaded.problems());
+    }
+
+    public static void reportProblems(MinecraftServer server, List<String> problems) {
+        server.getPlayerList().getPlayers().forEach(player -> report(player, "marginalia.problems.changed", problems));
+    }
+
+    private static void report(ServerPlayer player, String message, List<String> problems) {
+        if (!problems.isEmpty() && player.level().getServer().getPlayerList().isOp(player.nameAndId())) {
+            player.sendSystemMessage(Component.translatable(message, problems.size(), problems.getFirst()).withStyle(ChatFormatting.RED));
         }
     }
 
