@@ -78,6 +78,9 @@ public record StatObjective(Stat<?> stat, int count, boolean countEarlier, Optio
         if (stat.getType() == Stats.CUSTOM) {
             return Component.translatable("stat." + stat.getValue().toString().replace(':', '.'));
         }
+        if (stat.getValue() instanceof EntityType<?> entity && (stat.getType() == Stats.ENTITY_KILLED || stat.getType() == Stats.ENTITY_KILLED_BY)) {
+            return Component.translatable(stat.getType() == Stats.ENTITY_KILLED ? "marginalia.stat.kill" : "marginalia.stat.killed_by", entity.getDescription());
+        }
         return Component.translatable("marginalia.stat", stat.getType().getDisplayName(), switch (stat.getValue()) {
             case ItemLike item -> new ItemStack(item).getHoverName();
             case EntityType<?> entity -> entity.getDescription();

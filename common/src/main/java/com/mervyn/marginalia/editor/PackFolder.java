@@ -26,7 +26,7 @@ public class PackFolder {
         write(pack.resolve("pack.mcmeta"), JsonText.write(json));
     }
 
-    static void write(Path file, String text) throws IOException {
+    public static void write(Path file, String text) throws IOException {
         Files.createDirectories(file.getParent());
         Path fresh = file.resolveSibling(file.getFileName() + ".new");
         Files.writeString(fresh, text);

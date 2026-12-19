@@ -24,6 +24,30 @@ public class Markup {
         return markup.runs;
     }
 
+    public static String write(List<Run> runs) {
+        StringBuilder written = new StringBuilder();
+        boolean brackets = runs.stream().anyMatch(run -> run.text().contains("]("));
+        boolean bold = false;
+        boolean italic = false;
+        String space = "";
+        for (Run run : runs) {
+            String inside = run.text().strip();
+            if (inside.isEmpty()) {
+                space += run.text();
+                continue;
+            }
+            int start = run.text().indexOf(inside);
+            written.append(bold && !run.bold() ? "**" : "").append(italic && !run.italic() ? "*" : "")
+                    .append(space).append(run.text(), 0, start)
+                    .append(!bold && run.bold() ? "**" : "").append(!italic && run.italic() ? "*" : "")
+                    .append(inside.replace("\\", "\\\\").replace("*", "\\*").replace("[", brackets ? "\\[" : "["));
+            bold = run.bold();
+            italic = run.italic();
+            space = run.text().substring(start + inside.length());
+        }
+        return written.append(bold ? "**" : "").append(italic ? "*" : "").append(space).toString();
+    }
+
     private void read() {
         int i = 0;
         while (i < source.length()) {

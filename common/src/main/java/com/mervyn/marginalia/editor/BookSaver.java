@@ -164,6 +164,10 @@ public class BookSaver {
             QuestEvents.booksChanged(server);
             return CompletableFuture.completedFuture(null);
         }
+        return enable(server, pack);
+    }
+
+    public static CompletableFuture<Void> enable(MinecraftServer server, Path pack) {
         server.getPackRepository().reload();
         Set<String> selected = new LinkedHashSet<>(server.getPackRepository().getSelectedIds());
         selected.add(PackFolder.ID_PREFIX + pack.getFileName());
