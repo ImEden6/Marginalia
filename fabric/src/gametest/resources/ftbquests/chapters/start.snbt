@@ -1,0 +1,76 @@
+{
+	filename: "start"
+	group: ""
+	icon: {
+		Count: 1
+		id: "minecraft:oak_sapling"
+	}
+	id: "00000000000000C1"
+	images: [ ]
+	order_index: 0
+	quest_links: [ ]
+	quests: [
+		{
+			dependencies: ["0000000000000001"]
+			description: [
+				"A mine is only as good as its light. Bring &lcoal&r, bring &lsticks&r, and put a torch down every time you catch yourself squinting."
+				""
+				"Keep the torches on the &oleft&r on the way in. On the way out they'll be on your right, and you'll never dig in circles again."
+				""
+				"Three things I learned the hard way:"
+				"- Gravel falls."
+				"- Sand falls faster than you'd think."
+				"- Never dig straight down, and don't dig straight up either."
+				""
+				"{image:minecraft:textures/block/iron_ore.png width:64 height:64 align:center}"
+				"If you hear dripping, stop. Water means a cave, lava means a slower walk home. Either way you want to know which one it is before the wall comes down. A bucket of water in the hotbar has saved more tools than any chest ever did."
+				"{@pagebreak}"
+				"&6Second page.&r Iron sits deeper than coal and shows up in thin veins. Follow a vein to its end before you move on, because the last block always hides behind the one you were about to skip."
+			]
+			icon: "minecraft:iron_pickaxe"
+			id: "0000000000000002"
+			rewards: [
+				{ exclude_from_claim_all: true, id: "0000000000000201", table_id: 2730L, type: "random" }
+				{ id: "0000000000000202", type: "xp_levels", xp_levels: 3 }
+				{ id: "0000000000000203", table_id: 2730L, type: "choice" }
+			]
+			subtitle: "&7Light first, iron second"
+			tasks: [
+				{ count: 16L, id: "0000000000000102", item: "minecraft:torch", type: "item" }
+				{ id: "0000000000000103", item: { Count: 1, id: "itemfilters:or", tag: { items: [
+					{ Count: 1, id: "minecraft:stone_pickaxe" }
+					{ Count: 1, id: "minecraft:iron_pickaxe" }
+				] } }, title: "A pickaxe that can take iron", type: "item" }
+				{ entity: "minecraft:zombie", id: "0000000000000104", type: "kill", value: 3L }
+			]
+			title: "Into the dark"
+			x: 0.0d
+			y: 1.0d
+		}
+		{
+			description: ["Any tree will do."]
+			id: "0000000000000001"
+			rewards: [
+				{ count: 3, id: "0000000000000301", item: "minecraft:bread", type: "item" }
+				{ id: "0000000000000302", type: "xp", xp: 10 }
+			]
+			tasks: [{ count: 8L, id: "0000000000000101", item: { Count: 1, id: "itemfilters:tag", tag: { value: "minecraft:logs" } }, title: "Logs, any kind", type: "item" }]
+			title: "Something to build with"
+			x: 0.0d
+			y: 0.0d
+		}
+		{
+			can_repeat: true
+			dependencies: ["0000000000000001"]
+			id: "0000000000000003"
+			optional: true
+			tasks: [
+				{ id: "0000000000000105", item: "gonemod:gizmo", type: "item" }
+				{ fluid: "minecraft:lava", id: "0000000000000106", type: "fluid", value: 1000L }
+			]
+			x: 1.0d
+			y: 1.0d
+		}
+	]
+	title: "First light"
+}

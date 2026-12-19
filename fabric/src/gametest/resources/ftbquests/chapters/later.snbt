@@ -1,0 +1,34 @@
+{
+	filename: "later"
+	group: "00000000000000B1"
+	icon: "minecraft:blaze_rod"
+	id: "00000000000000C2"
+	order_index: 0
+	quests: [
+		{
+			dependencies: ["0000000000000001"]
+			id: "0000000000000021"
+			tasks: [
+				{ dimension: "minecraft:the_nether", id: "0000000000000121", type: "dimension" }
+				{ biome: "minecraft:warped_forest", id: "0000000000000122", type: "biome" }
+				{ id: "0000000000000123", structure: "#minecraft:village", title: "Any village", type: "structure" }
+				{ advancement: "minecraft:nether/root", criterion: "", id: "0000000000000124", type: "advancement" }
+			]
+			title: "Through the portal"
+			x: 0.0d
+			y: 0.0d
+		}
+		{
+			description: ["Bring a bow, a stack of blocks and something soft to land on. Break the crystals first, or everything you do to it heals right back. The ones in cages need a climb. When it perches, that's your chance: go for the head and keep behind the wings. If it knocks you up, a bucket of water is the difference between a story and a respawn. Afterwards, look for the egg, and don't touch it with your bare hands. A torch or a piston will do."]
+			id: "0000000000000022"
+			rewards: [{ id: "0000000000000221", type: "xp", xp: 500 }]
+			tasks: [
+				{ entity: "minecraft:ender_dragon", icon: "minecraft:dragon_head", id: "0000000000000125", type: "kill", value: 1L }
+			]
+			title: "Kill the Ender Dragon"
+			x: 0.0d
+			y: 1.0d
+		}
+	]
+	title: "&cLater on"
+}

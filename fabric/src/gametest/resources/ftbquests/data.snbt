@@ -1,0 +1,8 @@
+{
+	default_consume_items: false
+	default_reward_team: false
+	drop_book_on_death: false
+	icon: "minecraft:lantern"
+	title: "The &6Lantern&r pack"
+	version: 13
+}

@@ -18,6 +18,7 @@
             "com.mervyn.marginalia.gametest.QuestEditTest",
             "com.mervyn.marginalia.gametest.ChapterEditTest",
             "com.mervyn.marginalia.gametest.FileWatchTest",
+            "com.mervyn.marginalia.gametest.ImportTest",
             "com.mervyn.marginalia.gametest.PicturesTest",
             "com.mervyn.marginalia.gametest.DedicatedServerTest"
         ]

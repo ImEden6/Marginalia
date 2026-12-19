@@ -1,0 +1,12 @@
+{
+	icon: "minecraft:chest"
+	id: "0000000000000AAA"
+	loot_size: 2
+	order_index: 0
+	rewards: [
+		{ count: 4, id: "0000000000000AA1", item: "minecraft:coal", random_bonus: 2 }
+		{ id: "0000000000000AA2", item: "minecraft:iron_ingot", weight: 0.5f }
+		{ id: "0000000000000AA3", item: "minecraft:stick", weight: 0.0f }
+	]
+	title: "Miner's scraps"
+}
