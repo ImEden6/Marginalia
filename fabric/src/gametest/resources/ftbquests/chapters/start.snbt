@@ -32,7 +32,6 @@
 			rewards: [
 				{ exclude_from_claim_all: true, id: "0000000000000201", table_id: 2730L, type: "random" }
 				{ id: "0000000000000202", type: "xp_levels", xp_levels: 3 }
-				{ id: "0000000000000203", table_id: 2730L, type: "choice" }
 			]
 			subtitle: "&7Light first, iron second"
 			tasks: [
@@ -66,10 +65,22 @@
 			optional: true
 			tasks: [
 				{ id: "0000000000000105", item: "gonemod:gizmo", type: "item" }
-				{ fluid: "minecraft:lava", id: "0000000000000106", type: "fluid", value: 1000L }
+				{ amount: 1000L, fluid: "minecraft:lava", id: "0000000000000106", type: "fluid" }
 			]
 			x: 1.0d
 			y: 1.0d
+		}
+		{
+			dependencies: ["0000000000000002", "0000000000000003"]
+			dependency_requirement: "one_completed"
+			description: ["Whichever way you went, you've earned a rest. Take one thing from the chest and leave the others for next time."]
+			id: "0000000000000004"
+			optional: true
+			rewards: [{ id: "0000000000000401", table_id: 2730L, type: "choice" }]
+			tasks: [{ id: "0000000000000107", type: "xp", value: 3L }]
+			title: "Back at camp"
+			x: 0.0d
+			y: 2.0d
 		}
 	]
 	title: "First light"

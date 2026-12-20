@@ -14,6 +14,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.block.LiquidBlock;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -58,7 +59,9 @@ class ServerGame implements Game {
         }
         return switch (kind) {
             case ITEM -> has(Registries.ITEM, name, tag);
-            case ENTITY -> !tag && has(Registries.ENTITY_TYPE, name, false);
+            case ENTITY -> has(Registries.ENTITY_TYPE, name, tag);
+            case BLOCK -> has(Registries.BLOCK, name, tag) && !(BuiltInRegistries.BLOCK.getValue(name) instanceof LiquidBlock);
+            case FLUID -> has(Registries.FLUID, name, tag) && (tag || BuiltInRegistries.FLUID.getValue(name).defaultFluidState().isSource());
             case STATISTIC -> !tag && BuiltInRegistries.CUSTOM_STAT.containsKey(name);
             case BIOME -> has(Registries.BIOME, name, tag);
             case STRUCTURE -> has(Registries.STRUCTURE, name, tag);
@@ -78,6 +81,8 @@ class ServerGame implements Game {
         String key = name == null ? "" : switch (kind) {
             case ITEM -> BuiltInRegistries.ITEM.getValue(name).getDescriptionId();
             case ENTITY -> BuiltInRegistries.ENTITY_TYPE.getValue(name).getDescriptionId();
+            case BLOCK -> BuiltInRegistries.BLOCK.getValue(name).getDescriptionId();
+            case FLUID -> name.toLanguageKey("block");
             case STATISTIC -> name.toLanguageKey("stat");
             case BIOME -> name.toLanguageKey("biome");
             default -> "";

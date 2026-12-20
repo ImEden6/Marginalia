@@ -1,5 +1,6 @@
 package com.mervyn.marginalia.ftb;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mervyn.marginalia.core.Line;
@@ -133,14 +134,14 @@ class FtbImportTest {
                 			title: "Second"
                 			tasks: [
                 				{ id: "T2", type: "kill", entity: "minecraft:zombie", value: 5L }
-                				{ id: "T3", type: "fluid", fluid: "minecraft:lava", value: 1000L }
+                				{ id: "T3", type: "custom", value: 1000L }
                 				{ id: "T4", type: "item", item: { Count: 1b, id: "itemfilters:or", tag: { items: [{ Count: 1b, id: "minecraft:apple" }, { Count: 1b, id: "minecraft:bread" }] } } }
                 				{ id: "T5", type: "item", item: { Count: 1b, id: "itemfilters:tag", tag: { value: "minecraft:logs" } }, title: "Any log" }
                 				{ id: "T6", type: "item", item: "gone:thing" }
                 			]
                 			rewards: [
                 				{ id: "R1", type: "random", table_id: 2730L }
-                				{ id: "R2", type: "choice", table_id: 2730L }
+                				{ id: "R2", type: "toast" }
                 				{ id: "R3", type: "command", command: "/say {p}" }
                 			]
                 		}
@@ -165,7 +166,7 @@ class FtbImportTest {
                 {"title": "Second", "requires": ["oak_log"],
                  "objectives": {
                    "zombie": {"type": "marginalia:stat", "stat": "minecraft:killed", "of": "minecraft:zombie", "count": 5},
-                   "fluid_1000": {"type": "marginalia:checkmark", "label": "Fluid 1000"},
+                   "custom_1000": {"type": "marginalia:checkmark", "label": "Custom 1000"},
                    "apple": {"type": "marginalia:item", "item": "#pack:guide/second"},
                    "any_log": {"type": "marginalia:item", "item": "#minecraft:logs", "label": "Any log"},
                    "thing": {"type": "marginalia:checkmark", "label": "Thing"}},
@@ -196,7 +197,7 @@ class FtbImportTest {
     void takesTextsFromTheLanguageFolder() throws IOException {
         convert("{ }", """
                 { id: "C1", filename: "first", quests: [
-                  { id: "A1", dependency_requirement: "one_completed", dependencies: ["B1", "B2"], tasks: [
+                  { id: "A1", tasks: [
                     { id: "T1", type: "item", item: { id: "ftbfiltersystem:smart_filter", components: { "ftbfiltersystem:filter": "or(item(minecraft:apple)item_tag(c:foods))" } } },
                     { id: "T2", type: "item", item: { id: "ftbfiltersystem:smart_filter", components: { "ftbfiltersystem:filter": "and(mod(create)item_tag(c:foods))" } } },
                     { id: "T3", type: "item", item: { id: "ftbquests:missing_item", components: { "ftbquests:missing_item": "minecraft:stone" } } },
@@ -212,8 +213,140 @@ class FtbImportTest {
                     "dimension": "minecraft:overworld", "position": {"x": {"min": 1.0, "max": 11.0}, "y": {"min": 2.0, "max": 12.0}, "z": {"min": 3.0, "max": 13.0}}}}}}"""), quest("look_a"));
         assertEquals(3, chapter().getAsJsonArray("spreads").get(0).getAsJsonObject().getAsJsonArray("left").asList().stream()
                 .filter(widget -> !widget.getAsJsonObject().get("type").getAsString().equals("item")).count());
-        assertEquals(1, made.report().count(Loss.NEEDS_ANY));
         assertEquals(1, made.report().count(Loss.FILTER));
+    }
+
+    private JsonObject rules(String name) {
+        JsonObject rules = quest(name).deepCopy();
+        List.of("title", "objectives", "rewards").forEach(rules::remove);
+        return rules;
+    }
+
+    private JsonObject objective(String task) throws IOException {
+        convert("{ }", "{ id: \"C1\", filename: \"first\", quests: [{ id: \"Q\", title: \"Quest\", tasks: [" + task + "] }] }", "{ }");
+        return quest("quest").getAsJsonObject("objectives").entrySet().iterator().next().getValue().getAsJsonObject();
+    }
+
+    private JsonObject reward(String reward) throws IOException {
+        convert("{ }", "{ id: \"C1\", filename: \"first\", quests: [{ id: \"Q\", title: \"Quest\", rewards: [" + reward + "] }] }", "{ }");
+        JsonObject quest = quest("quest");
+        return quest.has("rewards") ? quest.getAsJsonObject("rewards").entrySet().iterator().next().getValue().getAsJsonObject() : null;
+    }
+
+    @Test
+    void keepsRulesOfQuests() throws IOException {
+        convert("{ progression_mode: \"flexible\" }", """
+                { id: "C1", filename: "first", default_repeatable_quest: true, quests: [
+                  { id: "A", title: "A", can_repeat: false, optional: true }
+                  { id: "B", title: "B", can_repeat: false }
+                  { id: "C", title: "C", can_repeat: false }
+                  { id: "D", title: "D", dependencies: ["A", "B", "C"], dependency_requirement: "one_completed", repeat_cooldown: 90 }
+                  { id: "E", title: "E", dependencies: ["A", "B", "C"], min_required_dependencies: 2, can_repeat: false, tasks: [{ id: "T", type: "kill", entity: "minecraft:zombie" }] }
+                  { id: "F", title: "F", dependencies: ["A", "B"], min_required_dependencies: 2, can_repeat: false, progression_mode: "linear", tasks: [{ id: "T", type: "kill", entity: "minecraft:zombie" }] }
+                  { id: "G", title: "G", dependencies: ["A", "gone"], dependency_requirement: "one_started", can_repeat: false }
+                  { id: "H", title: "H", can_repeat: false, tasks: [{ id: "T", type: "kill", entity: "minecraft:zombie" }] }
+                ] }""", "{ }");
+        assertEquals(json("{\"optional\": true}"), rules("a"));
+        assertEquals(json("{}"), rules("b"));
+        assertEquals(json("{\"requires\": [\"a\", \"b\", \"c\"], \"requires_count\": 1, \"repeatable\": true, \"cooldown\": 90}"), rules("d"));
+        assertEquals(json("{\"requires\": [\"a\", \"b\", \"c\"], \"requires_count\": 2, \"early_progress\": true}"), rules("e"));
+        assertEquals(json("{\"requires\": [\"a\", \"b\"]}"), rules("f"));
+        assertEquals(json("{\"requires\": [\"a\"]}"), rules("g"));
+        assertEquals(json("{}"), rules("h"));
+        assertEquals(1, made.report().count(Loss.NEEDS_STARTED));
+        assertEquals(1, made.report().count(Loss.NEEDS_GONE));
+        assertEquals(2, made.report().size());
+    }
+
+    @Test
+    void hidesQuests() throws IOException {
+        String look = "tasks: [{ id: \"T\", type: \"observation\", observe_type: 0, to_observe: \"minecraft:beacon\" }]";
+        convert("{ }", """
+                { id: "C1", filename: "first", hide_quest_details_until_startable: true, quests: [
+                  { id: "A", title: "A", invisible: true, LOOK, description: ["TEXT"] }
+                  { id: "B", title: "B", invisible: true, description: ["TEXT"] }
+                  { id: "C", title: "C", dependencies: ["B"], hide_until_deps_complete: true, hide_text_until_complete: true }
+                  { id: "D", title: "D", dependencies: ["B"], hide_until_deps_visible: true }
+                  { id: "E", title: "E", dependencies: ["B", "C"], hide_until_deps_visible: true }
+                  { id: "F", title: "F", dependencies: ["B", "C"], hide: true, dependency_requirement: "one_completed" }
+                  { id: "G", title: "G", dependencies: ["A"] }
+                  { id: "H", title: "H", hide_until_deps_complete: true }
+                ] }""".replace("LOOK", look).replace("TEXT", "some words ".repeat(150)), "{ }");
+        assertEquals(json("{\"hidden\": \"until_complete\"}"), rules("a"));
+        for (String shown : List.of("b", "d", "f", "h")) {
+            assertFalse(rules(shown).has("hidden"), shown);
+        }
+        for (String hidden : List.of("c", "e", "g")) {
+            assertEquals("until_unlocked", rules(hidden).get("hidden").getAsString(), hidden);
+        }
+        List<JsonObject> spreads = chapter().getAsJsonArray("spreads").asList().stream().map(JsonElement::getAsJsonObject).toList();
+        assertFalse(spreads.getFirst().has("quest"));
+        assertEquals(List.of("a"), spreads.stream().filter(spread -> spread.has("quest")).map(spread -> spread.get("quest").getAsString()).distinct().toList());
+        assertEquals(1, made.report().count(Loss.QUEST_HIDDEN));
+        assertEquals(3, made.report().count(Loss.TEXT_HIDDEN));
+        assertEquals(4, made.report().size());
+
+        convert("{ }", """
+                { id: "C1", filename: "first", hide_quest_until_deps_complete: true, quests: [
+                  { id: "A", title: "A" }
+                  { id: "B", title: "B", dependencies: ["A"] }
+                  { id: "C", title: "C", dependencies: ["A"], hide_until_deps_complete: false }
+                ] }""", "{ }");
+        assertEquals(json("{\"requires\": [\"a\"], \"hidden\": \"until_unlocked\"}"), rules("b"));
+        assertEquals(json("{\"requires\": [\"a\"]}"), rules("c"));
+    }
+
+    @Test
+    void convertsTasks() throws IOException {
+        assertEquals(json("{\"type\": \"marginalia:look_at\", \"block\": \"minecraft:beacon\"}"),
+                objective("{ id: \"T\", type: \"observation\", observe_type: 0, to_observe: \"minecraft:beacon\" }"));
+        assertEquals(json("{\"type\": \"marginalia:look_at\", \"block\": \"#c:ores\", \"label\": \"Ores\"}"),
+                objective("{ id: \"T\", type: \"observation\", observation_type: \"block_tag\", to_observe: \"#forge:ores\" }"));
+        assertEquals(json("{\"type\": \"marginalia:look_at\", \"entity\": \"minecraft:goat\", \"label\": \"A goat\", \"icon\": \"minecraft:goat_horn\"}"),
+                objective("{ id: \"T\", type: \"observation\", observe_type: 5, to_observe: \"minecraft:goat\", title: \"A goat\", icon: \"minecraft:goat_horn\" }"));
+        assertEquals(json("{\"type\": \"marginalia:look_at\", \"entity\": \"#minecraft:undead\", \"label\": \"Undead\"}"),
+                objective("{ id: \"T\", type: \"observation\", observation_type: \"entity_type_tag\", to_observe: \"minecraft:undead\" }"));
+        assertEquals(0, made.report().size());
+        assertEquals(json("{\"type\": \"marginalia:look_at\", \"block\": \"minecraft:furnace\"}"),
+                objective("{ id: \"T\", type: \"observation\", observe_type: 2, to_observe: \"minecraft:furnace[lit=true]\" }"));
+        assertEquals(1, made.report().count(Loss.LOOK));
+        objective("{ id: \"T\", type: \"observation\", observe_type: 4, to_observe: \"minecraft:furnace\" }");
+        assertEquals(1, made.report().count(Loss.LOOK));
+        assertEquals(json("{\"type\": \"marginalia:checkmark\", \"label\": \"Thing\"}"),
+                objective("{ id: \"T\", type: \"observation\", observe_type: 0, to_observe: \"gone:thing\" }"));
+        assertEquals(1, made.report().count(Loss.NOT_IN_GAME));
+        assertEquals(json("{\"type\": \"marginalia:experience\", \"levels\": 5, \"consume\": true}"), objective("{ id: \"T\", type: \"xp\", value: 5L, points: false }"));
+        assertEquals(json("{\"type\": \"marginalia:experience\", \"points\": 50, \"consume\": true}"), objective("{ id: \"T\", type: \"xp\", value: 50L, points: true }"));
+        assertEquals(json("{\"type\": \"marginalia:tag\", \"tag\": \"pack_stage_two\", \"label\": \"Stage two\"}"), objective("{ id: \"T\", type: \"gamestage\", stage: \"pack:stage_two\" }"));
+        assertEquals(json("{\"type\": \"marginalia:fluid\", \"fluid\": \"minecraft:lava\", \"amount\": 2000}"), objective("{ id: \"T\", type: \"fluid\", fluid: \"minecraft:lava\", amount: 2000L }"));
+        assertEquals(json("{\"type\": \"marginalia:fluid\", \"fluid\": \"minecraft:lava\", \"amount\": 1000}"), objective("{ id: \"T\", type: \"fluid\", fluid: { id: \"minecraft:lava\", amount: 81000 } }"));
+        assertEquals(json("{\"type\": \"marginalia:energy\", \"amount\": 1000}"), objective("{ id: \"T\", type: \"forge_energy\" }"));
+        assertEquals(json("{\"type\": \"marginalia:energy\", \"amount\": 50000}"), objective("{ id: \"T\", type: \"energy\", value: 50000L }"));
+        assertEquals(json("{\"type\": \"marginalia:stat\", \"stat\": \"minecraft:mined\", \"of\": \"minecraft:coal_ore\", \"count\": 16}"),
+                objective("{ id: \"T\", type: \"questsadditions:break\", block_type: 0, block: \"minecraft:coal_ore\", value: 16L }"));
+        assertEquals(0, made.report().size());
+    }
+
+    @Test
+    void convertsRewards() throws IOException {
+        assertEquals(json("""
+                {"type": "marginalia:choice", "label": "Ores", "options": {
+                  "coal": {"type": "marginalia:item", "item": "minecraft:coal", "count": 4},
+                  "diamond": {"type": "marginalia:item", "item": "minecraft:diamond"},
+                  "stick": {"type": "marginalia:item", "item": "minecraft:stick"},
+                  "xp": {"type": "marginalia:experience", "points": 5}}}"""), reward("{ id: \"R\", type: \"choice\", table_id: 2730L }"));
+        assertEquals(1, made.report().count(Loss.REWARD_BONUS));
+        assertNull(reward("{ id: \"R\", type: \"choice\", table_id: 1L }"));
+        assertEquals(1, made.report().count(Loss.REWARD));
+        assertEquals(json("{\"type\": \"marginalia:command\", \"command\": \"tag @s add stage_two\", \"label\": {\"translate\": \"marginalia.reward.surprise\"}}"),
+                reward("{ id: \"R\", type: \"gamestage\", stage: \"stage_two\" }"));
+        assertEquals(json("{\"type\": \"marginalia:command\", \"command\": \"tag @s remove stage_two\", \"label\": \"Start again\"}"),
+                reward("{ id: \"R\", type: \"gamestage\", stage: \"stage_two\", remove: true, title: \"Start again\" }"));
+        assertEquals(json("{\"type\": \"marginalia:command\", \"command\": \"advancement grant @s only minecraft:story/root\", \"label\": \"Root\"}"),
+                reward("{ id: \"R\", type: \"advancement\", advancement: \"minecraft:story/root\", criterion: \"\" }"));
+        assertEquals(0, made.report().size());
+        assertNull(reward("{ id: \"R\", type: \"currency\" }"));
+        assertEquals(1, made.report().count(Loss.REWARD));
     }
 
     @Test

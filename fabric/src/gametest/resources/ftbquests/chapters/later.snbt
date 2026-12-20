@@ -29,6 +29,26 @@
 			x: 0.0d
 			y: 1.0d
 		}
+		{
+			dependencies: ["0000000000000022"]
+			description: [
+				"I didn't write this page in the index, and I'd rather you kept it to yourself. If you're reading it, you found a beacon that somebody else lit."
+				""
+				"It took me three tries to make one. The first time I built the bottom too small and the light never came on. The second time I ran out of iron with one corner to go, and I had to walk home for more. The third time it rained, and I stood there with my hood up like an idiot, waiting for it to look the way it does in the pictures."
+				""
+				"What nobody tells you is how far off you can see it. I followed one for two days once. There was a hut at the end of it, a chest with some bread in it, and a sign that said to help myself. So I did, and I left a few torches behind."
+				""
+				"If you ever build your own, put a chest next to it. Bread is fine. Anything that keeps is fine. Somebody will come along who needs it more than you do."
+				""
+				"I went back to that hut in the spring. The bread was gone, the torches were gone, and there was a cake on the table."
+			]
+			id: "0000000000000023"
+			invisible: true
+			tasks: [{ id: "0000000000000126", observe_type: 0, timer: 0L, to_observe: "minecraft:beacon", type: "observation" }]
+			title: "Somebody else's light"
+			x: 0.0d
+			y: 2.0d
+		}
 	]
 	title: "&cLater on"
 }

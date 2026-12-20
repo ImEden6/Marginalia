@@ -1,6 +1,7 @@
 package com.mervyn.marginalia.ftb;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mervyn.marginalia.core.Line;
 import com.mervyn.marginalia.core.Markup;
@@ -12,18 +13,28 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 
 import static com.mervyn.marginalia.ftb.LooseJson.*;
 
 public class FtbImport {
 
     private static final int LINE_HEIGHT = 10;
-    private static final int TITLE_GAP = 4;
+    private static final int GAP = 4;
     private static final int POCKET_HEIGHT = 28;
     private static final int REWARD_SPACING = 18;
     private static final int REWARDS_ACROSS = 4;
+    private static final int OPTION_SIZE = 20;
+    private static final int OPTIONS_ACROSS = Spot.TEXT_WIDTH / OPTION_SIZE;
+    private static final int REPEAT_HEIGHT = 14;
+    private static final int INDENT = 8;
     private static final int HEADER_ROOM = 500;
     private static final String LOCKED = "First: ";
+    private static final String ANY_OF = "First, any 2 of these:";
+    private static final String NOT_FOUND = "something you haven't found yet";
+    private static final String PICK = "Pick one:";
+    private static final String UNTIL_UNLOCKED = "until_unlocked";
+    private static final String UNTIL_COMPLETE = "until_complete";
 
     private final FtbFolder folder;
     private final Game game;
@@ -67,6 +78,12 @@ public class FtbImport {
         private final String shown;
         private final String name;
         private final List<String> needs = new ArrayList<>();
+        private final JsonObject rules = new JsonObject();
+        private int enough;
+        private boolean clicked;
+        private boolean early;
+        private String hidden;
+        private int height;
         private JsonObject quest;
         private List<JsonObject> spreads;
         private int part;
@@ -122,6 +139,7 @@ public class FtbImport {
         }
         chapters.forEach(this::order);
         chapters.forEach(chapter -> chapter.pages.forEach(this::fill));
+        chapters.forEach(chapter -> chapter.pages.forEach(this::lay));
         chapters.forEach(this::split);
         JsonArray list = new JsonArray();
         chapters.forEach(chapter -> write(chapter, list));
@@ -172,14 +190,8 @@ public class FtbImport {
     private void needs(Page page) {
         List<String> wanted = strings(page.source.get("dependencies"));
         String rule = string(page.source, "dependency_requirement");
-        double enough = number(page.source, "min_required_dependencies", 0);
-        if (wanted.size() > 1 && (rule.startsWith("one_") || enough > 0 && enough < wanted.size())) {
-            report.add(Loss.NEEDS_ANY, page.shown);
-            return;
-        }
-        if (rule.endsWith("_started")) {
-            report.add(Loss.NEEDS_STARTED, page.shown);
-        }
+        int least = (int) number(page.source, "min_required_dependencies", 0);
+        page.enough = least > 0 ? least : rule.startsWith("one_") ? 1 : Integer.MAX_VALUE;
         for (String id : wanted) {
             String quest = questOfTask.getOrDefault(id, id);
             if (!pages.containsKey(quest)) {
@@ -188,32 +200,78 @@ public class FtbImport {
                 page.needs.add(quest);
             }
         }
+        if (rule.endsWith("_started") && !page.needs.isEmpty()) {
+            report.add(Loss.NEEDS_STARTED, page.shown);
+        }
+    }
+
+    private static boolean flagged(Page page, String field, String everywhere) {
+        return flag(page.source, field, flag(page.chapter.source, everywhere, false));
+    }
+
+    private boolean isFlexible(Page page) {
+        return Stream.of(page.source, page.chapter.source, folder.data()).map(source -> string(source, "progression_mode"))
+                .filter(mode -> !mode.isEmpty() && !mode.equals("default")).findFirst().orElse("").equals("flexible");
+    }
+
+    private String hidden(Page page) {
+        if (page.hidden == null) {
+            page.hidden = "";
+            page.hidden = findHidden(page);
+        }
+        return page.hidden;
+    }
+
+    private String findHidden(Page page) {
+        if (flag(page.source, "invisible", false)) {
+            if (!page.clicked) {
+                return UNTIL_COMPLETE;
+            }
+            report.add(Loss.QUEST_HIDDEN, page.shown);
+        }
+        if (page.needs.isEmpty()) {
+            return "";
+        }
+        if (flagged(page, "hide_until_deps_complete", "hide_quest_until_deps_complete")) {
+            return UNTIL_UNLOCKED;
+        }
+        boolean strict = flag(page.source, "hide", flagged(page, "hide_until_deps_visible", "hide_quest_until_deps_visible"));
+        long seen = page.needs.stream().filter(id -> hidden(pages.get(id)).isEmpty()).count();
+        return seen < (strict ? Math.min(page.enough, page.needs.size()) : 1) ? UNTIL_UNLOCKED : "";
     }
 
     private void fill(Page page) {
         needs(page);
-        note(page, "can_repeat", Loss.REPEATABLE);
-        note(page, "optional", Loss.OPTIONAL);
-        note(page, "require_sequential_tasks", Loss.TASK_ORDER);
-        if (List.of("invisible", "secret", "hide", "hide_until_deps_visible", "hide_until_deps_complete", "hide_details_until_startable", "hide_text_until_complete").stream()
-                .anyMatch(field -> flag(page.source, field, false))) {
-            report.add(Loss.QUEST_HIDDEN, page.shown);
+        if (flagged(page, "require_sequential_tasks", "require_sequential_tasks")) {
+            report.add(Loss.TASK_ORDER, page.shown);
         }
-        String plain = game.plain(page.title);
-        int height = TextSize.lines(plain, true, Spot.TEXT_WIDTH) * LINE_HEIGHT - 1 + TITLE_GAP;
-        int locked = height + page.needs.stream().mapToInt(id -> PageFiller.height(LOCKED + game.plain(pages.get(id).title), false, Spot.TEXT_WIDTH)).sum();
+        if (page.enough < page.needs.size()) {
+            page.rules.addProperty("requires_count", page.enough);
+        }
+        if (flag(page.source, "optional", false)) {
+            page.rules.addProperty("optional", true);
+        }
         JsonObject objectives = new JsonObject();
-        height += objectives(page, objectives);
+        page.height = objectives(page, objectives);
+        if (page.early && !page.needs.isEmpty() && isFlexible(page)) {
+            page.rules.addProperty("early_progress", true);
+        }
+        if (flagged(page, "can_repeat", "default_repeatable_quest")) {
+            page.rules.addProperty("repeatable", true);
+            page.height += REPEAT_HEIGHT;
+            int cooldown = (int) number(page.source, "repeat_cooldown", 0);
+            if (cooldown > 0) {
+                page.rules.addProperty("cooldown", cooldown);
+            }
+        }
         JsonObject given = new JsonObject();
         Names names = new Names();
         objects(page.source, "rewards").forEach(reward -> rewards.convert(reward, page.shown)
                 .ifPresent(made -> given.add(names.take(made.name(), "reward"), made.reward())));
         if (!given.isEmpty()) {
-            height += POCKET_HEIGHT + (given.size() - 1) / REWARDS_ACROSS * REWARD_SPACING;
-        }
-        int tallest = Math.max(height, locked);
-        if (tallest > PageFiller.ROOM) {
-            report.add(Loss.TOO_TALL, page.shown);
+            List<JsonObject> choices = given.asMap().values().stream().map(JsonElement::getAsJsonObject).filter(reward -> reward.has("options")).toList();
+            page.height += POCKET_HEIGHT + Math.max(0, given.size() - choices.size() - 1) / REWARDS_ACROSS * REWARD_SPACING
+                    + choices.stream().mapToInt(this::choiceHeight).sum();
         }
         page.quest = new JsonObject();
         PageFiller.put(page.quest, "title", page.title);
@@ -221,13 +279,39 @@ public class FtbImport {
         if (!given.isEmpty()) {
             page.quest.add("rewards", given);
         }
-        page.spreads = spreads(page, plain, tallest);
     }
 
-    private void note(Page page, String field, Loss loss) {
-        if (flag(page.source, field, false)) {
-            report.add(loss, page.shown);
+    private int choiceHeight(JsonObject choice) {
+        String label = !choice.has("label") ? PICK : choice.get("label") instanceof JsonObject key ? game.plain(new Line(string(key, "translate"), true)) : string(choice, "label");
+        return GAP + PageFiller.height(label, false, Spot.TEXT_WIDTH) + Math.ceilDiv(object(choice, "options").size(), OPTIONS_ACROSS) * OPTION_SIZE;
+    }
+
+    private void lay(Page page) {
+        String plain = game.plain(page.title);
+        int top = TextSize.lines(plain, true, Spot.TEXT_WIDTH) * LINE_HEIGHT - 1 + GAP + (page.rules.has("optional") ? LINE_HEIGHT : 0);
+        int tallest = top + Math.max(page.height, lockedHeight(page));
+        if (tallest > PageFiller.ROOM) {
+            report.add(Loss.TOO_TALL, page.shown);
         }
+        page.spreads = spreads(page, plain, tallest);
+        String hidden = hidden(page);
+        if (!hidden.isEmpty()) {
+            page.rules.addProperty("hidden", hidden);
+            page.spreads.stream().skip(1).forEach(spread -> spread.addProperty("quest", page.name));
+        }
+        if (!hidden.equals(UNTIL_COMPLETE) && flagged(page, "hide_text_until_complete", "hide_text_until_complete")
+                || hidden.isEmpty() && !page.needs.isEmpty() && flagged(page, "hide_details_until_startable", "hide_quest_details_until_startable")) {
+            report.add(Loss.TEXT_HIDDEN, page.shown);
+        }
+    }
+
+    private int lockedHeight(Page page) {
+        boolean any = page.enough < page.needs.size();
+        String before = any ? "" : LOCKED;
+        int width = Spot.TEXT_WIDTH - (any ? INDENT : 0);
+        return (any ? PageFiller.height(ANY_OF, false, Spot.TEXT_WIDTH) : 0) + page.needs.stream().map(pages::get)
+                .mapToInt(needed -> Math.max(PageFiller.height(before + game.plain(needed.title), false, width),
+                        hidden(needed).isEmpty() ? 0 : PageFiller.height(before + NOT_FOUND, false, width))).sum();
     }
 
     private int objectives(Page page, JsonObject objectives) {
@@ -245,6 +329,8 @@ public class FtbImport {
         for (JsonObject task : needed) {
             Tasks.Made made = tasks.convert(task, page.name, page.title, page.shown);
             objectives.add(names.take(made.name(), "task"), made.objective());
+            page.clicked |= made.clicked();
+            page.early |= made.early();
             height += made.height();
         }
         if (objectives.isEmpty()) {
@@ -252,6 +338,7 @@ public class FtbImport {
             tick.addProperty("type", "checkmark");
             Tasks.Made made = tasks.convert(tick, page.name, page.title, page.shown);
             objectives.add("done", made.objective());
+            page.clicked = true;
             height += made.height();
         }
         return height;
@@ -282,7 +369,7 @@ public class FtbImport {
     }
 
     private static int length(Page page) {
-        return page.name.length() + page.quest.toString().length()
+        return page.name.length() + page.quest.toString().length() + page.rules.toString().length()
                 + page.spreads.stream().mapToInt(spread -> spread.toString().length() + 1).sum()
                 + page.needs.size() * (page.chapter.path.length() + page.name.length());
     }
@@ -338,6 +425,7 @@ public class FtbImport {
             }
             quest.add("requires", requires);
         }
+        page.rules.entrySet().forEach(rule -> quest.add(rule.getKey(), rule.getValue()));
         page.quest.entrySet().stream().filter(field -> !field.getKey().equals("title")).forEach(field -> quest.add(field.getKey(), field.getValue()));
         return quest;
     }

@@ -46,6 +46,9 @@ class Rewards {
             case "xp" -> experience("points", number(reward, "xp", 0));
             case "xp_levels" -> experience("levels", number(reward, "xp_levels", 5));
             case "command" -> Optional.of(command(reward, where));
+            case "choice" -> choice(reward, where);
+            case "gamestage" -> Optional.of(command((flag(reward, "remove", false) ? "tag @s remove " : "tag @s add ") + Tasks.tagName(string(reward, "stage")), reward, SURPRISE, where));
+            case "advancement" -> advancement(reward, where);
             case "random", "loot" -> loot(reward, type.equals("loot"), where);
             default -> {
                 report.add(Loss.REWARD, where, type);
@@ -100,14 +103,53 @@ class Rewards {
         if (command.matches(".*\\{(x|y|z|quest|chapter|team|team_id|long_team_id|member_count|online_member_count)}.*")) {
             report.add(Loss.COMMAND, where, command);
         }
+        return command(command, reward, SURPRISE, where);
+    }
+
+    private JsonObject command(String command, JsonObject reward, Line otherwise, String where) {
         JsonObject made = typed("command");
         made.addProperty("command", command);
-        label(made, reward, folder.title("reward", reward), where);
+        label(made, reward, folder.title("reward", reward), otherwise, where);
         return made;
     }
 
-    private void label(JsonObject made, JsonObject looks, String title, String where) {
-        PageFiller.put(made, "label", title.isBlank() ? SURPRISE : words.line(title, where));
+    private Optional<JsonObject> advancement(JsonObject reward, String where) {
+        String id = string(reward, "advancement");
+        if (!game.has(Game.Kind.ADVANCEMENT, id)) {
+            report.add(Loss.REWARD, where, id);
+            return Optional.empty();
+        }
+        String command = "advancement grant @s only " + id + " " + string(reward, "criterion");
+        return Optional.of(command(command.strip(), reward, game.name(Game.Kind.ADVANCEMENT, id), where));
+    }
+
+    private Optional<JsonObject> choice(JsonObject reward, String where) {
+        JsonObject table = folder.table(reward);
+        JsonObject options = new JsonObject();
+        Names names = new Names();
+        for (JsonObject entry : table == null ? List.<JsonObject>of() : objects(table, "rewards")) {
+            if (type(entry).equals("choice")) {
+                report.add(Loss.REWARD, where, type(entry));
+            } else {
+                convert(entry, where).ifPresent(made -> options.add(names.take(made.name, "option"), made.reward));
+            }
+        }
+        if (options.isEmpty()) {
+            report.add(Loss.REWARD, where, type(reward));
+            return Optional.empty();
+        }
+        JsonObject made = typed("choice");
+        made.add("options", options);
+        String own = folder.title("reward", reward);
+        String title = own.isBlank() ? folder.title("reward_table", table) : own;
+        if (!title.isBlank()) {
+            PageFiller.put(made, "label", words.line(title, where));
+        }
+        return Optional.of(made);
+    }
+
+    private void label(JsonObject made, JsonObject looks, String title, Line otherwise, String where) {
+        PageFiller.put(made, "label", title.isBlank() ? otherwise : words.line(title, where));
         String icon = ItemMatch.read(looks.get("icon")).id();
         if (game.has(Game.Kind.ITEM, icon)) {
             made.addProperty("icon", icon);
@@ -140,7 +182,7 @@ class Rewards {
         }
         JsonObject json = typed("loot_table");
         json.addProperty("loot_table", made);
-        label(json, reward.has("icon") ? reward : table, title, where);
+        label(json, reward.has("icon") ? reward : table, title, SURPRISE, where);
         return Optional.of(json);
     }
 

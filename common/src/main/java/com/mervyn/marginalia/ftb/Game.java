@@ -5,7 +5,7 @@ import com.mervyn.marginalia.core.Line;
 public interface Game {
 
     enum Kind {
-        ITEM, ENTITY, STATISTIC, BIOME, STRUCTURE, DIMENSION, ADVANCEMENT
+        ITEM, ENTITY, STATISTIC, BLOCK, FLUID, BIOME, STRUCTURE, DIMENSION, ADVANCEMENT
     }
 
     boolean has(Kind kind, String id);

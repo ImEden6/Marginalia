@@ -50,7 +50,7 @@ public class ImportTest implements FabricClientGameTest {
             check("every page has room, except " + tooFull(context), tooFull(context).isEmpty());
             Path pack = game.getServer().computeOnServer(server -> server.getWorldPath(LevelResource.DATAPACK_DIR).resolve("mypack_lantern"));
             String report = FileWatchTest.read(pack.resolve("import.txt"));
-            check("the report has sentences: " + report, report.contains("Repeatable quests") && !report.contains("marginalia.import"));
+            check("the report has sentences: " + report, report.contains("Things this game doesn't have") && !report.contains("marginalia.import"));
             check("the reward table loads", game.getServer().computeOnServer(server -> server.reloadableRegistries()
                     .getLootTable(ResourceKey.create(Registries.LOOT_TABLE, Identifier.parse("mypack:lantern/miners_scraps"))) != LootTable.EMPTY));
 

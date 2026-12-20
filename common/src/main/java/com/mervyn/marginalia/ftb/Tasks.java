@@ -9,6 +9,8 @@ import com.mervyn.marginalia.core.Spot;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
 
 import static com.mervyn.marginalia.ftb.LooseJson.*;
 
@@ -16,6 +18,14 @@ class Tasks {
 
     private static final Line TICK = new Line("marginalia.import.tick", true);
     private static final String KILL = "Kill ";
+    private static final int HAND_IN = 1;
+    private static final String MINED = "Times Mined: ";
+    private static final int DROPLETS = 81;
+    private static final int DEFAULT_AMOUNT = 1000;
+    private static final Set<String> LABELLED = Set.of("marginalia:checkmark", "marginalia:location", "marginalia:advancement", "marginalia:tag");
+    private static final Set<String> PICTURED = Set.of("marginalia:item", "marginalia:look_at", "marginalia:experience", "marginalia:fluid", "marginalia:energy");
+    private static final Set<String> CLICKED = Set.of("marginalia:checkmark", "marginalia:fluid", "marginalia:energy");
+    private static final Set<String> EARLY = Set.of("marginalia:stat", "marginalia:location", "marginalia:look_at");
     private static final int TEXT_LEFT = 14;
     private static final int PICTURE_WIDTH = 18;
     private static final int PICTURE_HEIGHT = 16;
@@ -30,6 +40,43 @@ class Tasks {
     private final String book;
 
     record Made(String name, JsonObject objective, int height) {
+
+        boolean clicked() {
+            return CLICKED.contains(string(objective, "type")) || objective.has("consume");
+        }
+
+        boolean early() {
+            return EARLY.contains(string(objective, "type"));
+        }
+    }
+
+    private enum Look {
+        BLOCK(Game.Kind.BLOCK, false),
+        BLOCK_TAG(Game.Kind.BLOCK, true),
+        BLOCK_STATE(Game.Kind.BLOCK, false),
+        BLOCK_ENTITY(Game.Kind.BLOCK, false),
+        BLOCK_ENTITY_TYPE(Game.Kind.BLOCK, false),
+        ENTITY_TYPE(Game.Kind.ENTITY, false),
+        ENTITY_TYPE_TAG(Game.Kind.ENTITY, true);
+
+        private final Game.Kind kind;
+        private final boolean tag;
+
+        Look(Game.Kind kind, boolean tag) {
+            this.kind = kind;
+            this.tag = tag;
+        }
+
+        private static Look of(JsonObject task) {
+            return Stream.of(values())
+                    .filter(look -> look.name().equalsIgnoreCase(string(task, "observation_type")) || String.valueOf(look.ordinal()).equals(string(task, "observe_type")))
+                    .findFirst().orElse(BLOCK);
+        }
+
+        private String id(JsonObject task) {
+            String id = string(task, "to_observe").split("[\\[{]", 2)[0].strip();
+            return tag && !id.startsWith("#") ? "#" + id : id;
+        }
     }
 
     Tasks(FtbFolder folder, Game game, Words words, Report report, Map<String, JsonObject> files, String book) {
@@ -59,10 +106,27 @@ class Tasks {
             case "structure" -> game.name(Game.Kind.STRUCTURE, string(task, "structure"));
             case "advancement" -> game.name(Game.Kind.ADVANCEMENT, string(task, "advancement"));
             case "stat" -> game.name(Game.Kind.STATISTIC, string(task, "stat"));
-            case "observation" -> new Line(Game.readable(string(task, "to_observe").replaceFirst("\\[.*", "")), false);
+            case "observation" -> game.name(Look.of(task).kind, Look.of(task).id(task));
+            case "questsadditions:break" -> game.name(Game.Kind.BLOCK, string(task, "block"));
+            case "fluid" -> game.name(Game.Kind.FLUID, fluid(task));
+            case "xp" -> experience(task);
+            case "gamestage" -> new Line(Game.readable(string(task, "stage")), false);
             case "checkmark" -> TICK;
             default -> new Line((Game.readable(type) + " " + string(task, "value")).strip(), false);
         };
+    }
+
+    private Line experience(JsonObject task) {
+        String text = game.translate(flag(task, "points", false) ? "marginalia.reward.points" : "marginalia.reward.levels");
+        return new Line(text == null ? Game.readable("xp") : text.replace("%s", string(task, "value")), false);
+    }
+
+    private static String fluid(JsonObject task) {
+        return task.get("fluid") instanceof JsonObject stack ? string(stack, "id") : string(task, "fluid");
+    }
+
+    static String tagName(String stage) {
+        return stage.replaceAll("[^\\w.+-]", "_");
     }
 
     private Line itemName(String item) {
@@ -75,12 +139,12 @@ class Tasks {
                 : Optional.empty();
     }
 
-    Optional<String> known(String item) {
-        if (game.has(Game.Kind.ITEM, item)) {
-            return Optional.of(item);
+    private Optional<String> known(Game.Kind kind, String id) {
+        if (game.has(kind, id)) {
+            return Optional.of(id);
         }
-        String renamed = item.replaceFirst("^#forge:", "#c:");
-        return !renamed.equals(item) && game.has(Game.Kind.ITEM, renamed) ? Optional.of(renamed) : Optional.empty();
+        String renamed = id.replaceFirst("^#forge:", "#c:");
+        return !renamed.equals(id) && game.has(kind, renamed) ? Optional.of(renamed) : Optional.empty();
     }
 
     Made convert(JsonObject task, String quest, Line questTitle, String where) {
@@ -95,6 +159,12 @@ class Tasks {
             case "structure" -> place(Game.Kind.STRUCTURE, "structures", string(task, "structure"), where);
             case "advancement" -> advancement(string(task, "advancement"), where);
             case "location" -> location(task);
+            case "observation" -> look(task, where);
+            case "questsadditions:break" -> counted(task, "minecraft:mined", Game.Kind.BLOCK, string(task, "block"), false, where);
+            case "xp" -> experienceTaken(task);
+            case "gamestage" -> stage(string(task, "stage"));
+            case "fluid" -> fluid(task, where);
+            case "energy", "forge_energy", "tech_reborn_energy" -> amount("energy", "amount", number(task, "value", DEFAULT_AMOUNT));
             case "checkmark" -> typed("checkmark");
             default -> {
                 report.add(Loss.TASK, where, string(task, "type"));
@@ -104,7 +174,7 @@ class Tasks {
         String type = string(objective, "type");
         boolean stat = type.equals("marginalia:stat");
         boolean checkmark = type.equals("marginalia:checkmark");
-        boolean needsLabel = checkmark || type.equals("marginalia:location") || type.equals("marginalia:advancement");
+        boolean needsLabel = LABELLED.contains(type) || Stream.of("block", "entity", "fluid").anyMatch(field -> string(objective, field).startsWith("#"));
         Line name = title.orElseGet(() -> subject(task));
         if (string(task, "type").equals("checkmark") && name.equals(questTitle)) {
             name = TICK;
@@ -113,19 +183,66 @@ class Tasks {
             PageFiller.put(objective, "label", name);
         }
         ItemMatch icon = ItemMatch.read(task.get("icon"));
-        boolean pictured = type.equals("marginalia:item");
-        if (!checkmark && !pictured && game.has(Game.Kind.ITEM, icon.id())) {
+        boolean mined = string(objective, "stat").equals("minecraft:mined");
+        boolean pictured = mined || PICTURED.contains(type);
+        if (!checkmark && !type.equals("marginalia:item") && game.has(Game.Kind.ITEM, icon.id())) {
             objective.addProperty("icon", icon.id());
             pictured = true;
         }
-        int lines = TextSize.lines((stat && title.isEmpty() ? KILL : "") + game.plain(name), false, Spot.TEXT_WIDTH - TEXT_LEFT - (pictured ? PICTURE_WIDTH : 0));
-        boolean status = stat || objective.has("count") || objective.has("consume");
-        return new Made(Names.plain(game.plain(name)), objective, Math.max(pictured ? PICTURE_HEIGHT : 0, (lines + (status ? 1 : 0)) * LINE_HEIGHT) + GAP);
+        int width = Spot.TEXT_WIDTH - TEXT_LEFT - (pictured ? PICTURE_WIDTH : 0);
+        int lines = TextSize.lines((!stat || title.isPresent() ? "" : mined ? MINED : KILL) + game.plain(name), false, width);
+        int status = objective.has("amount") ? HAND_IN + TextSize.lines(string(objective, "amount") + " / " + string(objective, "amount") + " mB", false, width)
+                : type.equals("marginalia:experience") ? HAND_IN + 1
+                : stat || objective.has("count") || objective.has("consume") ? 1 : 0;
+        return new Made(Names.plain(game.plain(name)), objective, Math.max(pictured ? PICTURE_HEIGHT : 0, (lines + status) * LINE_HEIGHT) + GAP);
     }
 
     private static JsonObject typed(String type) {
         JsonObject objective = new JsonObject();
         objective.addProperty("type", "marginalia:" + type);
+        return objective;
+    }
+
+    private static JsonObject amount(String type, String field, double amount) {
+        JsonObject objective = typed(type);
+        objective.addProperty(field, (int) Math.clamp(amount, 1, Integer.MAX_VALUE));
+        return objective;
+    }
+
+    private static JsonObject experienceTaken(JsonObject task) {
+        JsonObject objective = amount("experience", flag(task, "points", false) ? "points" : "levels", number(task, "value", 1));
+        objective.addProperty("consume", true);
+        return objective;
+    }
+
+    private static JsonObject stage(String stage) {
+        JsonObject objective = typed("tag");
+        objective.addProperty("tag", tagName(stage));
+        return objective;
+    }
+
+    private JsonObject fluid(JsonObject task, String where) {
+        String id = fluid(task);
+        if (!game.has(Game.Kind.FLUID, id)) {
+            return gone(id, where);
+        }
+        double amount = number(task.get("fluid") instanceof JsonObject stack ? stack : task, "amount", DEFAULT_AMOUNT);
+        JsonObject objective = amount("fluid", "amount", amount % DROPLETS == 0 ? amount / DROPLETS : amount);
+        objective.addProperty("fluid", id);
+        return objective;
+    }
+
+    private JsonObject look(JsonObject task, String where) {
+        Look look = Look.of(task);
+        Optional<String> id = known(look.kind, look.id(task));
+        if (id.isEmpty()) {
+            return gone(look.id(task), where);
+        }
+        if (look == Look.BLOCK_ENTITY_TYPE || string(task, "to_observe").matches("(?s).*[\\[{].*")) {
+            report.add(Loss.LOOK, where, string(task, "to_observe"));
+        }
+        JsonObject objective = typed("look_at");
+        objective.addProperty(look.kind == Game.Kind.BLOCK ? "block" : "entity", id.get());
         return objective;
     }
 
@@ -140,7 +257,7 @@ class Tasks {
             report.add(Loss.FILTER, where);
             return typed("checkmark");
         }
-        List<String> items = match.items().stream().flatMap(item -> known(item).stream()).distinct().toList();
+        List<String> items = match.items().stream().flatMap(item -> known(Game.Kind.ITEM, item).stream()).distinct().toList();
         if (items.isEmpty()) {
             return gone(String.join(", ", match.items()), where);
         }
