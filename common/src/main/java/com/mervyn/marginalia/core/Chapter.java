@@ -8,7 +8,7 @@ public record Chapter(Line title, String icon, String tabColour, Map<String, Que
 
     public Chapter unlocked() {
         Map<String, Quest> open = new LinkedHashMap<>();
-        quests.forEach((name, quest) -> open.put(name, new Quest(quest.title(), List.of(), quest.objectives(), quest.rewards())));
+        quests.forEach((name, quest) -> open.put(name, new Quest(quest.title(), List.of(), quest.rules().unlocked(), quest.objectives(), quest.rewards())));
         return new Chapter(title, icon, tabColour, open, spreads);
     }
 }

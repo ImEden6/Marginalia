@@ -28,7 +28,10 @@ public class QuestSavedData extends SavedData implements Teamwork.Records {
             Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("starts", Map.of()).forGetter(QuestProgress::starts),
             Codec.BOOL.optionalFieldOf("complete", false).forGetter(QuestProgress::complete),
             Codec.STRING.listOf().<Set<String>>xmap(Set::copyOf, List::copyOf).optionalFieldOf("claimed", Set.of()).forGetter(QuestProgress::claimed),
-            UUIDUtil.STRING_CODEC.listOf().<Set<UUID>>xmap(Set::copyOf, List::copyOf).optionalFieldOf("together", Set.of()).forGetter(QuestProgress::together)
+            Codec.unboundedMap(Codec.STRING, Codec.STRING).optionalFieldOf("picks", Map.of()).forGetter(QuestProgress::picks),
+            UUIDUtil.STRING_CODEC.listOf().<Set<UUID>>xmap(Set::copyOf, List::copyOf).optionalFieldOf("together", Set.of()).forGetter(QuestProgress::together),
+            Codec.INT.optionalFieldOf("times", 0).forGetter(QuestProgress::times),
+            Codec.LONG.optionalFieldOf("finished_at", 0L).forGetter(QuestProgress::finishedAt)
     ).apply(instance, QuestProgress::new));
 
     private static final Codec<QuestSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(

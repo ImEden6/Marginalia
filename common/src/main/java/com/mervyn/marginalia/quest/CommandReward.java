@@ -24,7 +24,7 @@ public record CommandReward(String command, Line label, Optional<Item> icon) imp
     ).apply(instance, CommandReward::new));
 
     @Override
-    public void give(ServerPlayer player) {
+    public void give(ServerPlayer player, String pick) {
         CommandSource log = new CommandSource() {
             @Override
             public void sendSystemMessage(Component message) {

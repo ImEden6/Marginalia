@@ -27,7 +27,7 @@ public record LootReward(ResourceKey<LootTable> table, Optional<Line> label, Opt
     ).apply(instance, LootReward::new));
 
     @Override
-    public void give(ServerPlayer player) {
+    public void give(ServerPlayer player, String pick) {
         LootParams params = new LootParams.Builder(player.level())
                 .withParameter(LootContextParams.THIS_ENTITY, player)
                 .withParameter(LootContextParams.ORIGIN, player.position())

@@ -1,5 +1,7 @@
 package com.mervyn.marginalia.gametest;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.mervyn.marginalia.client.BookScreen;
 import com.mervyn.marginalia.client.ClientLibrary;
 import com.mervyn.marginalia.client.EditForm;
@@ -194,19 +196,22 @@ public class QuestEditTest implements FabricClientGameTest {
     }
 
     private void clickAdd(Entry entry) {
-        List<Entry> kinds = Entry.in(entry.list());
-        int fromRight = kinds.size() - kinds.indexOf(entry);
-        clickSlip(Piece.QUEST.fields(), EditForm.WIDTH - EditForm.MARGIN - fromRight * EditForm.ENTRY_HEIGHT + EditForm.ICON / 2, rowBottom(entry.list()) - EditForm.ENTRY_HEIGHT / 2);
+        String list = entry.lists().getFirst();
+        List<Entry> kinds = Entry.in(list);
+        int fromRight = Math.min(kinds.size(), EditForm.KINDS_IN_A_ROW) - kinds.indexOf(entry) % EditForm.KINDS_IN_A_ROW;
+        int fromBottom = kindRows(list) - kinds.indexOf(entry) / EditForm.KINDS_IN_A_ROW;
+        clickSlip(questFields(), EditForm.WIDTH - EditForm.MARGIN - fromRight * EditForm.ENTRY_HEIGHT + EditForm.ICON / 2,
+                rowBottom(list) - fromBottom * EditForm.ENTRY_HEIGHT + EditForm.ENTRY_HEIGHT / 2);
     }
 
     private void clickEntry(String list, int index) {
         Field field = questField(list);
         int firstEntry = rowBottom(list) - rowHeight(field) + TextBlock.LINE_HEIGHT;
-        clickSlip(Piece.QUEST.fields(), EditForm.WIDTH / 2, firstEntry + index * EditForm.ENTRY_HEIGHT + EditForm.ENTRY_HEIGHT / 2);
+        clickSlip(questFields(), EditForm.WIDTH / 2, firstEntry + index * EditForm.ENTRY_HEIGHT + EditForm.ENTRY_HEIGHT / 2);
     }
 
     private void clickWritten(String field) {
-        clickSlip(Piece.QUEST.fields(), EditForm.WIDTH / 2, rowBottom(field) - TextBlock.LINE_HEIGHT / 2);
+        clickSlip(questFields(), EditForm.WIDTH / 2, rowBottom(field) - TextBlock.LINE_HEIGHT / 2);
     }
 
     private void clickRaise(Entry entry) {
@@ -217,12 +222,22 @@ public class QuestEditTest implements FabricClientGameTest {
         click(SLIP_X + x, (Page.HEIGHT - slipHeight(fields)) / 2 + y);
     }
 
+    private List<Field> questFields() {
+        JsonObject quest = JsonParser.parseString(context.computeOnClient(minecraft -> ClientLibrary.source(FileKind.CHAPTER, CHAPTER))).getAsJsonObject()
+                .getAsJsonObject("quests").getAsJsonObject(name);
+        return Piece.QUEST.fields().stream().filter(field -> field.applies(quest)).toList();
+    }
+
+    private static int kindRows(String list) {
+        return Math.ceilDiv(Entry.in(list).size(), EditForm.KINDS_IN_A_ROW);
+    }
+
     private static Field questField(String name) {
         return Piece.QUEST.fields().stream().filter(field -> field.name().equals(name)).findFirst().orElseThrow();
     }
 
     private int rowBottom(String name) {
-        List<Field> fields = Piece.QUEST.fields();
+        List<Field> fields = questFields();
         return rowsBottom(fields.subList(0, fields.indexOf(questField(name)) + 1));
     }
 
@@ -237,7 +252,7 @@ public class QuestEditTest implements FabricClientGameTest {
     private int rowHeight(Field field) {
         return switch (field.input()) {
             case TICK, STACKED, NUMBER -> TextBlock.LINE_HEIGHT + 1;
-            case ENTRIES -> TextBlock.LINE_HEIGHT + (entries(field.name()) + 1) * EditForm.ENTRY_HEIGHT;
+            case ENTRIES -> TextBlock.LINE_HEIGHT + (entries(field.name()) + kindRows(field.name())) * EditForm.ENTRY_HEIGHT;
             default -> 2 * TextBlock.LINE_HEIGHT;
         };
     }

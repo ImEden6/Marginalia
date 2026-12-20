@@ -1,0 +1,29 @@
+{
+  "schema_version": 1, "title": "Options", "icon": "minecraft:compass",
+  "quests": {
+    "tag": {"title": "Be known", "objectives": {"known": {"type": "marginalia:tag", "tag": "known", "label": "Get known in town", "icon": "minecraft:name_tag"}}},
+    "look": {"title": "Have a look", "optional": true, "objectives": {
+      "beacon": {"type": "marginalia:look_at", "block": "minecraft:beacon"},
+      "goat": {"type": "marginalia:look_at", "entity": "minecraft:goat"}}},
+    "any": {"title": "Either way in", "requires": ["tag", "look", "pay"], "requires_count": 1, "early_progress": true, "objectives": {
+      "jumps": {"type": "marginalia:stat", "stat": "minecraft:custom", "of": "minecraft:jump", "count": 5}}},
+    "pay": {"title": "Pay up", "requires": ["any"], "objectives": {
+      "levels": {"type": "marginalia:experience", "levels": 5, "consume": true},
+      "lava": {"type": "marginalia:fluid", "fluid": "minecraft:lava", "amount": 2000}},
+      "rewards": {"bread": {"type": "marginalia:item", "item": "minecraft:bread"}, "tool": {"type": "marginalia:choice", "options": {
+        "axe": {"type": "marginalia:item", "item": "minecraft:iron_axe"},
+        "pickaxe": {"type": "marginalia:item", "item": "minecraft:iron_pickaxe"},
+        "arrows": {"type": "marginalia:item", "item": "minecraft:arrow", "count": 16}}}}},
+    "daily": {"title": "Daily cobble", "repeatable": true, "cooldown": 6, "objectives": {
+      "cobble": {"type": "marginalia:item", "item": "minecraft:cobblestone", "count": 4, "consume": true}},
+      "rewards": {"apple": {"type": "marginalia:item", "item": "minecraft:apple"}}},
+    "later": {"title": "Found out", "requires": ["daily"], "hidden": "until_unlocked", "objectives": {"points": {"type": "marginalia:experience", "points": 20}, "ok": {"type": "marginalia:checkmark", "label": "Got it"}}},
+    "secret": {"title": "Nobody told you", "hidden": "until_complete", "objectives": {"sneak": {"type": "marginalia:tag", "tag": "secret", "label": "Find it"}}}
+  },
+  "spreads": [
+    {"id": "one", "left": [{"type": "quest", "quest": "tag"}, {"type": "quest", "quest": "look"}], "right": [{"type": "quest", "quest": "any"}, {"type": "quest", "quest": "secret"}]},
+    {"id": "two", "left": [{"type": "quest", "quest": "pay"}], "right": [{"type": "quest", "quest": "daily"}]},
+    {"id": "story", "quest": "later", "left": [{"type": "text", "text": "This page wasn't here before."}]},
+    {"id": "three", "left": [{"type": "quest", "quest": "later"}]}
+  ]
+}

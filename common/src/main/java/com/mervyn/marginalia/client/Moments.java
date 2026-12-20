@@ -28,6 +28,7 @@ public class Moments {
 
     private final Map<String, Long> ticks = new HashMap<>();
     private final Map<String, Seal> seals = new HashMap<>();
+    private final Map<String, Map<String, String>> picks = new HashMap<>();
     private final Set<String> colouring = new HashSet<>();
     private final Set<String> passedNow = new HashSet<>();
     private long now;
@@ -51,7 +52,7 @@ public class Moments {
         if (!old.complete() && fresh.complete()) {
             UNSEEN.add(id);
         }
-        COLOURED.putIfAbsent(id, old.fraction(quest));
+        COLOURED.merge(id, Math.min(old.fraction(quest), fresh.fraction(quest)), Math::min);
     }
 
     public void frame(long now, boolean reading) {
@@ -78,21 +79,21 @@ public class Moments {
         if (!done) {
             return 0;
         }
-        Long start = ticks.get(key);
-        if (start == null) {
-            if (!UNSEEN.contains(key)) {
-                return 1;
-            }
+        if (UNSEEN.contains(key)) {
             if (!reading) {
                 return 0;
             }
             UNSEEN.remove(key);
-            start = Math.max(nextTick, now);
+            long start = Math.max(nextTick, now);
             if (++ticksOnSpread < STAGGERED_TICKS) {
                 nextTick = start + BETWEEN_TICKS;
             }
             lastTickEnds = start + TICK;
             ticks.put(key, start);
+        }
+        Long start = ticks.get(key);
+        if (start == null) {
+            return 1;
         }
         if (passed(key, start)) {
             BookSounds.pencil();
@@ -125,6 +126,16 @@ public class Moments {
         return shown;
     }
 
+    public void pick(String quest, String reward, String option) {
+        if (!option.equals(picks.computeIfAbsent(quest, id -> new HashMap<>()).put(reward, option))) {
+            BookSounds.pencil();
+        }
+    }
+
+    public Map<String, String> picks(String quest) {
+        return picks.getOrDefault(quest, Map.of());
+    }
+
     public void press(String quest) {
         seals.put(quest, new Seal(now, 0));
         BookSounds.sealCracks();
@@ -135,12 +146,15 @@ public class Moments {
     }
 
     public long brokenFor(String quest, boolean claimed) {
+        if (claimed) {
+            picks.remove(quest);
+        }
         Seal seal = seals.get(quest);
         if (seal == null) {
             return claimed ? Long.MAX_VALUE : -1;
         }
         if (!claimed) {
-            if (now - seal.pressed > PATIENCE) {
+            if (seal.broken != 0 || now - seal.pressed > PATIENCE) {
                 seals.remove(quest);
             }
             return -1;

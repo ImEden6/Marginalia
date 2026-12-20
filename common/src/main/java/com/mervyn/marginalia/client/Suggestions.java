@@ -19,7 +19,28 @@ public class Suggestions {
     }
 
     public static Stream<String> itemsAndTags() {
-        return Stream.concat(items(), BuiltInRegistries.ITEM.getTags().map(tag -> "#" + tag.key().location()));
+        return namesAndTags(BuiltInRegistries.ITEM);
+    }
+
+    public static Stream<String> blocksAndTags() {
+        return namesAndTags(BuiltInRegistries.BLOCK);
+    }
+
+    public static Stream<String> entitiesAndTags() {
+        return namesAndTags(BuiltInRegistries.ENTITY_TYPE);
+    }
+
+    public static Stream<String> fluidsAndTags() {
+        return Stream.concat(BuiltInRegistries.FLUID.stream().filter(fluid -> fluid.isSource(fluid.defaultFluidState())).map(fluid -> BuiltInRegistries.FLUID.getKey(fluid).toString()),
+                tags(BuiltInRegistries.FLUID));
+    }
+
+    private static <T> Stream<String> namesAndTags(Registry<T> registry) {
+        return Stream.concat(registry.keySet().stream().map(Identifier::toString), tags(registry));
+    }
+
+    private static <T> Stream<String> tags(Registry<T> registry) {
+        return registry.getTags().map(tag -> "#" + tag.key().location());
     }
 
     public static Stream<String> mobs() {

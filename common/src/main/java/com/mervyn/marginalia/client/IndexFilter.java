@@ -33,8 +33,8 @@ public class IndexFilter {
 
     public boolean shows(Library library, String id, Quest quest) {
         QuestProgress progress = ClientLibrary.progress(id);
-        return isEmpty()
+        return !library.isHidden(id, ClientLibrary::progress) && (isEmpty()
                 || active && !progress.complete() && library.unlocked(id, ClientLibrary::progress)
-                || rewards && progress.canClaim(quest);
+                || rewards && progress.canClaim(quest));
     }
 }

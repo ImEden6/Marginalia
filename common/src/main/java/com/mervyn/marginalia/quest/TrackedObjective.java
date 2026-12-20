@@ -18,7 +18,7 @@ public interface TrackedObjective extends Objective {
         return OptionalInt.empty();
     }
 
-    default boolean isClickable() {
+    default boolean countsWhileLocked() {
         return false;
     }
 
@@ -42,5 +42,9 @@ public interface TrackedObjective extends Objective {
 
     default Component status(int count) {
         return count() == 1 ? Component.empty() : Component.translatable("marginalia.count", count, count());
+    }
+
+    default Component handIn(Component amount, int count) {
+        return count < count() ? Component.translatable("marginalia.hand_in.amount", amount) : amount;
     }
 }

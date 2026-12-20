@@ -9,8 +9,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 public record Library(Map<String, Book> books, Map<String, Chapter> chapters) {
+
+    public record Tally(int done, int total) {
+    }
 
     public static final Library EMPTY = new Library(Map.of(), Map.of());
 
@@ -31,10 +36,32 @@ public record Library(Map<String, Book> books, Map<String, Chapter> chapters) {
     }
 
     public int percentDone(Book book, Function<String, QuestProgress> progress) {
-        List<String> quests = book.chapters().stream().filter(chapters::containsKey)
-                .flatMap(chapter -> chapters.get(chapter).quests().keySet().stream().map(quest -> questId(chapter, quest)))
-                .toList();
-        return quests.isEmpty() ? 0 : (int) (100 * quests.stream().filter(quest -> progress.apply(quest).complete()).count() / quests.size());
+        List<String> quests = book.chapters().stream().filter(chapters::containsKey).flatMap(this::needed).toList();
+        return quests.isEmpty() ? 0 : (int) (100 * quests.stream().filter(quest -> progress.apply(quest).everComplete()).count() / quests.size());
+    }
+
+    private Stream<String> needed(String chapter) {
+        return chapters.get(chapter).quests().entrySet().stream()
+                .filter(quest -> !quest.getValue().rules().optional())
+                .map(quest -> questId(chapter, quest.getKey()));
+    }
+
+    public Tally tally(String chapter, Function<String, QuestProgress> progress) {
+        List<String> quests = needed(chapter).filter(quest -> !isHidden(quest, progress)).toList();
+        return new Tally((int) quests.stream().filter(quest -> progress.apply(quest).everComplete()).count(), quests.size());
+    }
+
+    public boolean isHidden(String id, Function<String, QuestProgress> progress) {
+        return !progress.apply(id).everComplete() && switch (quest(id).rules().hidden()) {
+            case NEVER -> false;
+            case UNTIL_UNLOCKED -> !unlocked(id, progress);
+            case UNTIL_COMPLETE -> true;
+        };
+    }
+
+    public boolean isHidden(String chapter, Spread spread, Function<String, QuestProgress> progress) {
+        List<String> quests = spread.quests().filter(chapters.get(chapter).quests()::containsKey).toList();
+        return !quests.isEmpty() && quests.stream().allMatch(quest -> isHidden(questId(chapter, quest), progress));
     }
 
     public Book bookOf(String quest) {
@@ -82,7 +109,21 @@ public record Library(Map<String, Book> books, Map<String, Chapter> chapters) {
     }
 
     public boolean unlocked(String id, Function<String, QuestProgress> progress) {
-        return requires(id).stream().allMatch(required -> progress.apply(required).complete());
+        return isOpen(id, required -> progress.apply(required).everComplete());
+    }
+
+    private boolean isOpen(String id, Predicate<String> isDone) {
+        List<String> requires = requires(id);
+        return requires.stream().filter(isDone).count() >= Math.min(requires.size(), quest(id).rules().requiresCount());
+    }
+
+    private Set<String> unlockable() {
+        Set<String> found = new HashSet<>();
+        boolean grew = true;
+        while (grew) {
+            grew = found.addAll(questIds().stream().filter(id -> isOpen(id, required -> found.contains(required) || quest(required) == null)).toList());
+        }
+        return found;
     }
 
     private boolean needsItself(String id) {
@@ -102,6 +143,7 @@ public record Library(Map<String, Book> books, Map<String, Chapter> chapters) {
 
     public List<String> problems() {
         List<String> problems = new ArrayList<>();
+        Set<String> unlockable = unlockable();
         books.forEach((id, book) -> book.chapters().stream()
                 .filter(chapter -> !chapters.containsKey(chapter))
                 .forEach(chapter -> problems.add("book " + id + " lists chapter " + chapter + ", which is missing or broken")));
@@ -113,6 +155,8 @@ public record Library(Map<String, Book> books, Map<String, Chapter> chapters) {
             Set<String> seen = new HashSet<>();
             for (Spread spread : chapter.spreads()) {
                 String where = "chapter " + id + ", spread " + spread.id();
+                spread.quest().filter(quest -> !chapter.quests().containsKey(quest))
+                        .ifPresent(quest -> problems.add(where + ": it belongs to the quest " + quest + ", which does not exist"));
                 if (!seen.add(spread.id())) {
                     problems.add(where + ": this id is used twice");
                 }
@@ -129,7 +173,15 @@ public record Library(Map<String, Book> books, Map<String, Chapter> chapters) {
                 if (chapter.quests().get(name).objectives().isEmpty()) {
                     problems.add("quest " + quest + " has nothing to do, so it finishes by itself");
                 }
-                if (needsItself(quest)) {
+                chapter.quests().get(name).objectives().values().forEach(objective -> objective.problem().ifPresent(problem -> problems.add("quest " + quest + " " + problem)));
+                Quest.Rules rules = chapter.quests().get(name).rules();
+                if (rules.hidden() == Quest.Hidden.UNTIL_COMPLETE && chapter.quests().get(name).objectives().values().stream().anyMatch(Objective::isClickable)) {
+                    problems.add("quest " + quest + " can never be finished, because something in it has to be clicked in the book, but it's hidden until it's complete");
+                }
+                if (rules.requiresCount() != Quest.Rules.ALL && rules.requiresCount() > requires(quest).size()) {
+                    problems.add("quest " + quest + " needs " + rules.requiresCount() + " of the quests it requires, but only lists " + requires(quest).size());
+                }
+                if (needsItself(quest) && !unlockable.contains(quest)) {
                     problems.add("quest " + quest + " can never unlock, because it requires itself further down the line");
                 }
             }

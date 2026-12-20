@@ -30,6 +30,7 @@ public class Payloads {
         // Not a method reference: that loads EditScreen, and with it the client-only Screen, on dedicated servers.
         registrar.toClient(SavedPayload.TYPE, SavedPayload.CODEC, payload -> EditScreen.receive(payload));
         registrar.toServer(ClaimPayload.TYPE, ClaimPayload.CODEC, QuestEvents::claim);
+        registrar.toServer(RepeatPayload.TYPE, RepeatPayload.CODEC, QuestEvents::repeat);
         registrar.toServer(ClickPayload.TYPE, ClickPayload.CODEC, QuestEvents::click);
         registrar.toServer(OpenedPayload.TYPE, OpenedPayload.CODEC, JournalNotes::opened);
         registrar.toServer(EditPayload.TYPE, EditPayload.CODEC, JournalNotes::edit);

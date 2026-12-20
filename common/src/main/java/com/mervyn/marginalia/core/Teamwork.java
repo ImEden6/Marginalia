@@ -38,27 +38,28 @@ public record Teamwork(Records records) {
         return sums;
     }
 
-    public void finishIfDone(Set<UUID> team, String id, Quest quest) {
+    public void finishIfDone(Set<UUID> team, String id, Quest quest, long now) {
         Set<UUID> working = working(team, id);
         Map<String, Integer> sums = sum(working, id, quest);
         if (quest.objectives().entrySet().stream().allMatch(entry -> sums.getOrDefault(entry.getKey(), 0) >= entry.getValue().count())) {
-            working.forEach(member -> records.put(member, id, records.get(member, id).finish(quest, working)));
+            working.forEach(member -> records.put(member, id, records.get(member, id).finish(quest, working, now)));
         }
     }
 
-    public void claim(UUID player, String id, Quest quest, boolean oneForAll) {
+    public void claim(UUID player, String id, Quest quest, Map<String, String> picks, boolean oneForAll) {
         Set<UUID> claimers = new HashSet<>(Set.of(player));
         if (oneForAll) {
             claimers.addAll(records.get(player, id).together());
         }
         claimers.stream().filter(member -> records.get(member, id).complete())
-                .forEach(member -> records.put(member, id, records.get(member, id).claim(quest)));
+                .forEach(member -> records.put(member, id, records.get(member, id).claim(quest, picks)));
     }
 
     public void join(UUID newcomer, Set<UUID> team, String id, Quest quest) {
         QuestProgress own = records.get(newcomer, id);
-        if (!own.complete() && team.stream().anyMatch(member -> records.get(member, id).complete())) {
-            records.put(newcomer, id, own.finish(quest, Set.of()).claim(quest));
+        if (!own.everComplete()) {
+            team.stream().map(member -> records.get(member, id)).filter(QuestProgress::complete).findFirst()
+                    .ifPresent(theirs -> records.put(newcomer, id, own.finish(quest, Set.of(), theirs.finishedAt()).claim(quest, theirs.picks())));
         }
     }
 }

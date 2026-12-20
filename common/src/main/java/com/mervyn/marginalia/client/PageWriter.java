@@ -57,7 +57,7 @@ public class PageWriter {
         boolean empty = true;
         for (String id : book.chapters()) {
             Chapter chapter = library.chapters().get(id);
-            if (chapter == null) {
+            if (chapter == null || !chapter.spreads().isEmpty() && chapter.spreads().stream().allMatch(spread -> library.isHidden(id, spread, ClientLibrary::progress))) {
                 continue;
             }
             List<String> quests = chapter.quests().keySet().stream().filter(quest -> filter.shows(library, Library.questId(id, quest), chapter.quests().get(quest))).toList();
@@ -65,15 +65,15 @@ public class PageWriter {
                 continue;
             }
             empty = false;
-            int done = (int) chapter.quests().keySet().stream().filter(quest -> ClientLibrary.progress(Library.questId(id, quest)).complete()).count();
+            Library.Tally tally = library.tally(id, ClientLibrary::progress);
             ItemStack icon = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(chapter.icon())));
-            page = place(pages, page, IndexRow.chapter(font, TextBlock.styled(chapter.title()), icon, done, chapter.quests().size(), () -> open.accept(new PageRef(id, ""))), 5, quests.isEmpty() ? 0 : ROW_BELOW);
+            page = place(pages, page, IndexRow.chapter(font, TextBlock.styled(chapter.title()), icon, tally.done(), tally.total(), () -> open.accept(new PageRef(id, ""))), 5, quests.isEmpty() ? 0 : ROW_BELOW);
             for (String name : quests) {
                 Quest entry = chapter.quests().get(name);
                 String quest = Library.questId(id, name);
                 QuestProgress progress = ClientLibrary.progress(quest);
                 boolean locked = !library.unlocked(quest, ClientLibrary::progress);
-                page = place(pages, page, IndexRow.quest(font, moments, quest, TextBlock.styled(entry.title()), progress.complete(), locked, progress.canClaim(entry), () -> open.accept(library.pageOf(quest))), 1, 0);
+                page = place(pages, page, IndexRow.quest(font, moments, quest, TextBlock.styled(entry.title()), entry.rules().optional(), progress.complete(), locked, progress.canClaim(entry), () -> open.accept(library.pageOf(quest))), 1, 0);
             }
         }
         if (empty) {
@@ -136,7 +136,7 @@ public class PageWriter {
                         target -> open.accept(PageRef.parse(target, ref.chapter())));
                 case Widget.Image image -> image(ref, chapter, spread, image);
                 case Widget.Sketch sketch -> sketch(ref, chapter, spread, sketch);
-                case Widget.QuestEntry entry -> chapter.quests().containsKey(entry.quest())
+                case Widget.QuestEntry entry -> chapter.quests().containsKey(entry.quest()) && !library.isHidden(Library.questId(ref.chapter(), entry.quest()), ClientLibrary::progress)
                         ? new QuestBlock(font, Library.questId(ref.chapter(), entry.quest()), library, moments, this::openQuest)
                         : null;
                 case Widget.Note note -> null;

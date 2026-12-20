@@ -68,7 +68,7 @@ public class TeamsTest implements FabricClientGameTest {
         context.waitFor(minecraft -> ClientLibrary.progress(NIGHT).count("torches") == 2);
         context.waitTicks(30);
         check("the server can turn sharing off", !context.computeOnClient(minecraft -> ClientLibrary.progress(NIGHT).complete()));
-        game.getServer().runOnServer(server -> QuestEvents.claim(player(server), new ClaimPayload(LOGS)));
+        game.getServer().runOnServer(server -> QuestEvents.claim(player(server), new ClaimPayload(LOGS, Map.of())));
         check("and give one reward per team", game.getServer().computeOnServer(server ->
                 !QuestSavedData.of(server).get(FRIEND, LOGS).canClaim(BookFiles.loaded().library().quest(LOGS))));
         configure("teams=auto\nprogress=everyone\nrewards=book\n");

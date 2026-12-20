@@ -68,15 +68,23 @@ public class LocationObjective implements TrackedObjective {
         return 1;
     }
 
+    @Override
+    public boolean countsWhileLocked() {
+        return true;
+    }
+
     // Biomes and structures only exist once a world is loaded, so the predicate can't be read together with the rest of the file.
     @Override
     public int measure(ServerPlayer player, int start, int soFar) {
+        if (soFar == 1) {
+            return soFar;
+        }
         if (predicate == null) {
             predicate = parse(player.registryAccess())
                     .ifError(error -> Constants.LOG.error("Quest book problem: can't use the location {}: {}", location, error.message())).result();
         }
         boolean there = predicate.isPresent() && predicate.get().matches(player.level(), player.getX(), player.getY(), player.getZ());
-        return there ? 1 : soFar;
+        return there ? 1 : 0;
     }
 
     @Override

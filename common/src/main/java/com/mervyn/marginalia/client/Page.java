@@ -83,6 +83,10 @@ public class Page {
         return pieces().reversed().stream().anyMatch(piece -> piece.block.click(mouseX - piece.x, mouseY - piece.y));
     }
 
+    public boolean wantsClick(int mouseX, int mouseY) {
+        return pieces().stream().anyMatch(piece -> piece.block.wantsClick(mouseX - piece.x, mouseY - piece.y));
+    }
+
     public ItemStack itemAt(int mouseX, int mouseY) {
         return pieces().reversed().stream().map(piece -> piece.block.itemAt(mouseX - piece.x, mouseY - piece.y))
                 .filter(item -> !item.isEmpty()).findFirst().orElse(ItemStack.EMPTY);

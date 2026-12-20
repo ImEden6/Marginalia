@@ -28,7 +28,7 @@ public record ItemReward(Item item, int count) implements GivenReward {
     }
 
     @Override
-    public void give(ServerPlayer player) {
+    public void give(ServerPlayer player, String pick) {
         int left = count;
         while (left > 0) {
             ItemStack stack = new ItemStack(item);

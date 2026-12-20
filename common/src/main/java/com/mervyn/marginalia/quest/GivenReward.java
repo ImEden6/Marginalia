@@ -10,7 +10,11 @@ import java.util.Optional;
 
 public interface GivenReward extends Reward {
 
-    void give(ServerPlayer player);
+    void give(ServerPlayer player, String pick);
+
+    default boolean accepts(String pick) {
+        return true;
+    }
 
     ItemStack picture();
 

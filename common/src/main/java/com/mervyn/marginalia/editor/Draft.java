@@ -190,7 +190,17 @@ public class Draft {
     }
 
     public void set(List<String> path, List<String> field, JsonElement value) {
-        change(List.of(path, field), json -> put(find(json, path).getAsJsonObject(), field, value));
+        set(path, field, value, List.of());
+    }
+
+    public void set(List<String> path, List<String> field, JsonElement value, List<String> insteadOf) {
+        change(List.of(path, field), json -> {
+            JsonObject inside = find(json, path).getAsJsonObject();
+            put(inside, field, value);
+            if (value != null && !insteadOf.isEmpty()) {
+                put(inside, insteadOf, null);
+            }
+        });
     }
 
     public void add(List<String> path, String list, String name, JsonObject entry) {
@@ -289,8 +299,12 @@ public class Draft {
         return widget.get("type").getAsString().equals(Piece.QUEST.type());
     }
 
-    private static String quest(JsonObject widget) {
-        return widget.has("quest") ? widget.get("quest").getAsString() : null;
+    private static String quest(JsonObject follower) {
+        return follower.has("quest") ? follower.get("quest").getAsString() : null;
+    }
+
+    private static List<JsonObject> followers(JsonObject json, String quest) {
+        return Stream.concat(spreads(json).asList().stream().map(JsonElement::getAsJsonObject), widgets(json).stream()).filter(follower -> quest.equals(quest(follower))).toList();
     }
 
     private static List<JsonObject> widgets(JsonObject json) {
@@ -323,10 +337,15 @@ public class Draft {
 
     private static void forget(JsonObject json, String quest) {
         put(json, join(QUESTS, quest), null);
-        widgets(json).stream().filter(widget -> quest.equals(quest(widget))).forEach(widget -> widget.remove("quest"));
+        followers(json, quest).forEach(follower -> follower.remove("quest"));
         for (JsonObject other : quests(json)) {
-            if (other.get("requires") instanceof JsonArray requires && requires.remove(new JsonPrimitive(quest)) && requires.isEmpty()) {
-                other.remove("requires");
+            if (other.get("requires") instanceof JsonArray requires && requires.remove(new JsonPrimitive(quest))) {
+                if (other.get("requires_count") instanceof JsonPrimitive count && count.isNumber() && count.getAsInt() > requires.size()) {
+                    other.remove("requires_count");
+                }
+                if (requires.isEmpty()) {
+                    other.remove("requires");
+                }
             }
         }
     }
@@ -337,7 +356,7 @@ public class Draft {
             for (String name : List.copyOf(quests.keySet())) {
                 quests.add(name.equals(from) ? to : name, quests.remove(name));
             }
-            widgets(json).stream().filter(widget -> from.equals(quest(widget))).forEach(widget -> widget.addProperty("quest", to));
+            followers(json, from).forEach(follower -> follower.addProperty("quest", to));
             for (JsonObject other : quests(json)) {
                 if (other.get("requires") instanceof JsonArray requires) {
                     requires.asList().replaceAll(name -> name.equals(new JsonPrimitive(from)) ? new JsonPrimitive(to) : name);

@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -257,12 +258,115 @@ class DraftTest {
     void everyFreshEntryNamesItsOwnFields() {
         for (Entry entry : Entry.values()) {
             JsonObject fresh = entry.fresh("words");
-            assertEquals(entry, Entry.of(entry.list(), fresh));
+            assertTrue(entry.lists().stream().allMatch(list -> Entry.of(list, fresh) == entry), entry.id());
             Set<String> known = entry.fields().stream().map(field -> field.path().getFirst()).collect(Collectors.toSet());
             fresh.remove("type");
             assertTrue(known.containsAll(fresh.keySet()), entry.id());
             assertTrue(entry.fields().stream().filter(Field::needed).allMatch(field -> fresh.has(field.name())), entry.id());
+            assertTrue(entry.fields().stream().filter(field -> !field.insteadOf().isEmpty()).noneMatch(field -> fresh.has(field.name()) && fresh.has(field.insteadOf().getFirst())), entry.id());
         }
+    }
+
+    private static Draft withFollowers() {
+        return new Draft("""
+                {"quests": {
+                  "logs": {"title": "Logs"}, "stone": {"title": "Stone"},
+                  "iron": {"title": "Iron", "requires": ["logs", "stone"], "requires_count": 2}
+                }, "spreads": [
+                  {"id": "one", "left": [{"type": "quest", "quest": "logs"}, {"type": "quest", "quest": "stone"}]},
+                  {"id": "story", "quest": "logs", "left": [{"type": "text", "text": "Once"}]}
+                ]}""");
+    }
+
+    @Test
+    void aSpreadKeepsTheQuestItBelongsTo() {
+        Draft draft = withFollowers();
+        draft.set(new Draft.Place(1, false, 0), "text", new JsonPrimitive("Twice"));
+        assertEquals("\"logs\"", at(draft, "spreads", "1", "quest"));
+        draft.renameQuest("logs", "wood");
+        assertEquals("\"wood\"", at(draft, "spreads", "1", "quest"));
+        draft.remove(FIRST);
+        assertEquals("null", at(draft, "spreads", "1", "quest"));
+        assertEquals("Twice", draft.widget(new Draft.Place(1, false, 0)).get("text").getAsString());
+        draft.undo();
+        assertEquals("\"wood\"", at(draft, "spreads", "1", "quest"));
+    }
+
+    @Test
+    void aSpreadThatBelongsToAQuestDoesNotShowIt() {
+        Draft draft = withFollowers();
+        draft.cut(FIRST);
+        assertEquals(List.of("logs", "iron"), draft.questsWithoutPage());
+        assertEquals("\"logs\"", at(draft, "spreads", "1", "quest"));
+        draft.dropQuest("logs");
+        assertEquals("null", at(draft, "spreads", "1", "quest"));
+    }
+
+    @Test
+    void aQuestNeverNeedsMoreQuestsThanAreLeft() {
+        Draft draft = withFollowers();
+        draft.remove(FIRST);
+        assertEquals("[\"stone\"]", at(draft, "quests", "iron", "requires"));
+        assertEquals("null", at(draft, "quests", "iron", "requires_count"));
+    }
+
+    @Test
+    void oneSettingTakesThePlaceOfAnother() {
+        Draft draft = withQuests();
+        List<String> logs = List.of("quests", "logs");
+        draft.set(logs, List.of("block"), new JsonPrimitive("minecraft:beacon"), List.of("entity"));
+        draft.endStep();
+        draft.set(logs, List.of("entity"), new JsonPrimitive("minecraft:goat"), List.of("block"));
+        assertEquals("null", at(draft, "quests", "logs", "block"));
+        draft.set(logs, List.of("block"), null, List.of("entity"));
+        assertEquals("\"minecraft:goat\"", at(draft, "quests", "logs", "entity"));
+        draft.undo();
+        assertEquals("\"minecraft:beacon\"", at(draft, "quests", "logs", "block"));
+        assertEquals("null", at(draft, "quests", "logs", "entity"));
+    }
+
+    @Test
+    void theOptionsOfAChoiceAreAListLikeAnyOther() {
+        Draft draft = withQuests();
+        List<String> logs = List.of("quests", "logs");
+        draft.add(logs, Entry.REWARDS, "pick", Entry.CHOICE.fresh("words"));
+        List<String> pick = Draft.join(logs, Entry.REWARDS, "pick");
+        List<String> options = Draft.join(pick, Entry.OPTIONS);
+        assertEquals(List.of("bread", "apple"), List.copyOf(draft.names(options)));
+        String name = draft.freeName(options, Entry.EXPERIENCE.id());
+        draft.add(pick, Entry.OPTIONS, name, Entry.EXPERIENCE.fresh("words"));
+        draft.set(Draft.join(options, name), List.of("points"), new JsonPrimitive(30));
+        draft.endStep();
+        draft.raise(options, name);
+        draft.remove(options, "bread");
+        assertEquals(List.of(name, "apple"), List.copyOf(draft.names(options)));
+        assertEquals("30", at(draft, "quests", "logs", "rewards", "pick", "options", name, "points"));
+        for (int i = 0; i < 5; i++) {
+            draft.undo();
+        }
+        assertTrue(draft.isSaved());
+    }
+
+    @Test
+    void aChoiceCannotOfferAnotherChoice() {
+        assertTrue(Entry.in(Entry.REWARDS).contains(Entry.CHOICE));
+        assertEquals(Entry.in(Entry.REWARDS).stream().filter(Predicate.not(Entry.CHOICE::equals)).toList(), Entry.in(Entry.OPTIONS));
+    }
+
+    private static Set<String> shownFor(String quest) {
+        return Piece.QUEST.fields().stream().filter(field -> field.applies(json(quest))).map(Field::label).collect(Collectors.toSet());
+    }
+
+    @Test
+    void questSettingsShowUpWhenTheyMatter() {
+        Set<String> plain = shownFor("{}");
+        assertTrue(Stream.of("requires_count", "early_progress", "until_unlocked", "cooldown").noneMatch(plain::contains));
+        assertTrue(plain.containsAll(Set.of("optional", "until_complete", "repeatable")));
+        assertTrue(shownFor("{\"requires\": [\"a\"]}").containsAll(Set.of("early_progress", "until_unlocked")));
+        assertFalse(shownFor("{\"requires\": [\"a\"]}").contains("requires_count"));
+        assertTrue(shownFor("{\"requires\": [\"a\", \"b\"]}").contains("requires_count"));
+        assertTrue(shownFor("{\"requires_count\": 2}").contains("requires_count"));
+        assertTrue(shownFor("{\"repeatable\": true}").contains("cooldown"));
     }
 
     @Test

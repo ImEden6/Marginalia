@@ -69,6 +69,11 @@ public record StatObjective(Stat<?> stat, int count, boolean countEarlier, Optio
     }
 
     @Override
+    public boolean countsWhileLocked() {
+        return true;
+    }
+
+    @Override
     public int measure(ServerPlayer player, int start, int soFar) {
         return Math.clamp(player.getStats().getValue(stat) - start, 0, count);
     }

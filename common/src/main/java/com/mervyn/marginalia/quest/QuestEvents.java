@@ -15,10 +15,12 @@ import com.mervyn.marginalia.network.ChapterPayload;
 import com.mervyn.marginalia.network.ClaimPayload;
 import com.mervyn.marginalia.network.ClickPayload;
 import com.mervyn.marginalia.network.ProgressPayload;
+import com.mervyn.marginalia.network.RepeatPayload;
 import com.mervyn.marginalia.platform.Services;
 import com.mervyn.marginalia.team.ServerConfig;
 import com.mervyn.marginalia.team.Teams;
 import net.minecraft.ChatFormatting;
+import net.minecraft.SharedConstants;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -136,21 +138,29 @@ public class QuestEvents {
         QuestSavedData data = QuestSavedData.of(player.level().getServer());
         forEachQuest(player, (id, quest, sharers) -> {
             QuestProgress before = data.get(player.getUUID(), id);
-            if (before.complete() || !isUnlocked(player, data, id)) {
+            if (before.complete()) {
                 return;
             }
-            QuestProgress started = before;
-            for (Map.Entry<String, Objective> entry : quest.objectives().entrySet()) {
-                OptionalInt start = started.starts().containsKey(entry.getKey()) ? OptionalInt.empty() : ((TrackedObjective) entry.getValue()).start(player);
-                if (start.isPresent()) {
-                    started = started.start(entry.getKey(), start.getAsInt());
-                }
+            boolean unlocked = isUnlocked(player, data, id);
+            if (!unlocked && !quest.rules().earlyProgress()) {
+                return;
             }
-            Map<String, Integer> starts = started.starts();
-            Map<String, Integer> counts = new HashMap<>();
-            quest.objectives().forEach((key, objective) -> counts.put(key, ((TrackedObjective) objective).measure(player, starts.getOrDefault(key, 0), before.count(key))));
+            QuestProgress after = before;
+            Map<String, Integer> counts = new HashMap<>(before.counts());
+            for (Map.Entry<String, Objective> entry : quest.objectives().entrySet()) {
+                String name = entry.getKey();
+                TrackedObjective objective = (TrackedObjective) entry.getValue();
+                if (!unlocked && !objective.countsWhileLocked()) {
+                    continue;
+                }
+                OptionalInt start = before.starts().containsKey(name) ? OptionalInt.empty() : objective.start(player);
+                if (start.isPresent()) {
+                    after = after.start(name, start.getAsInt());
+                }
+                counts.put(name, objective.measure(player, after.starts().getOrDefault(name, 0), before.count(name)));
+            }
             counts.values().removeIf(count -> count == 0);
-            QuestProgress after = started.count(counts);
+            after = after.count(counts);
             if (!after.equals(before)) {
                 data.put(player.getUUID(), id, after);
             }
@@ -161,7 +171,7 @@ public class QuestEvents {
         QuestSavedData data = QuestSavedData.of(player.level().getServer());
         forEachQuest(player, (id, quest, sharers) -> {
             if (!data.get(player.getUUID(), id).complete() && isUnlocked(player, data, id)) {
-                new Teamwork(data).finishIfDone(sharers, id, quest);
+                new Teamwork(data).finishIfDone(sharers, id, quest, now(player));
             }
         });
     }
@@ -190,7 +200,7 @@ public class QuestEvents {
         counts.merge(payload.objective(), objective.click(player, soFar) - soFar, Integer::sum);
         data.put(player.getUUID(), payload.quest(), before.count(counts));
         online(player.level().getServer(), sharers).forEach(QuestEvents::measure);
-        teamwork.finishIfDone(sharers, payload.quest(), quest);
+        teamwork.finishIfDone(sharers, payload.quest(), quest, now(player));
         refresh(player.level().getServer(), sharers);
     }
 
@@ -201,20 +211,40 @@ public class QuestEvents {
         if (quest == null || !before.canClaim(quest) || !JournalItem.isCarriedBy(player)) {
             return;
         }
+        Map<String, String> picks = new HashMap<>(payload.picks());
+        picks.putAll(before.picks());
+        picks.keySet().retainAll(quest.rewards().keySet());
+        if (!quest.rewards().entrySet().stream().allMatch(reward -> before.claimed().contains(reward.getKey()) || ((GivenReward) reward.getValue()).accepts(picks.getOrDefault(reward.getKey(), "")))) {
+            return;
+        }
         Book book = BookFiles.loaded().library().bookOf(payload.quest());
-        new Teamwork(data).claim(player.getUUID(), payload.quest(), quest, book != null && ServerConfig.sharesRewards(book));
+        new Teamwork(data).claim(player.getUUID(), payload.quest(), quest, picks, book != null && ServerConfig.sharesRewards(book));
         for (Map.Entry<String, Reward> reward : quest.rewards().entrySet()) {
             if (!before.claimed().contains(reward.getKey())) {
-                ((GivenReward) reward.getValue()).give(player);
+                ((GivenReward) reward.getValue()).give(player, picks.getOrDefault(reward.getKey(), ""));
             }
         }
         refresh(player);
         refresh(player.level().getServer(), before.together());
     }
 
+    public static void repeat(ServerPlayer player, RepeatPayload payload) {
+        Quest quest = BookFiles.loaded().library().quest(payload.quest());
+        QuestSavedData data = QuestSavedData.of(player.level().getServer());
+        QuestProgress before = data.get(player.getUUID(), payload.quest());
+        if (quest != null && before.isRepeatable(quest) && before.repeatableIn(quest, now(player)) == 0 && JournalItem.isCarriedBy(player)) {
+            data.put(player.getUUID(), payload.quest(), before.again());
+            refresh(player.level().getServer(), sharers(player, payload.quest()));
+        }
+    }
+
+    private static long now(ServerPlayer player) {
+        return player.level().getServer().overworld().getGameTime() / SharedConstants.TICKS_PER_SECOND;
+    }
+
     public static void finish(ServerPlayer player, String id) {
         QuestSavedData data = QuestSavedData.of(player.level().getServer());
-        data.put(player.getUUID(), id, data.get(player.getUUID(), id).finish(BookFiles.loaded().library().quest(id), Set.of()));
+        data.put(player.getUUID(), id, data.get(player.getUUID(), id).finish(BookFiles.loaded().library().quest(id), Set.of(), now(player)));
         refresh(player);
     }
 
@@ -228,7 +258,7 @@ public class QuestEvents {
         Map<String, QuestProgress> seen = new HashMap<>();
         forEachQuest(player, (id, quest, sharers) -> {
             QuestProgress progress = teamwork.seenBy(player.getUUID(), sharers, id, quest);
-            seen.put(id, new QuestProgress(progress.counts(), Map.of(), progress.complete(), progress.claimed(), Set.of()));
+            seen.put(id, new QuestProgress(progress.counts(), Map.of(), progress.complete(), progress.claimed(), progress.picks(), Set.of(), progress.times(), progress.finishedAt()));
         });
         seen.values().removeIf(QuestProgress.EMPTY::equals);
         return seen;

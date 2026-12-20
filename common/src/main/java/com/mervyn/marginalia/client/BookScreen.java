@@ -195,15 +195,12 @@ public class BookScreen extends CanvasScreen {
             onClose();
             return;
         }
-        PageRef here = contents == null
-                ? LAST_OPENED.getOrDefault(bookId, PageRef.INDEX)
-                : contents.pages().get(turner.target());
         index = writer().index(book, filter, this::refresh);
-        tabs = new ChapterTabs(library, book);
-        Contents fresh = Contents.of(library, book, index.size() / 2);
+        Contents fresh = Contents.of(library, book, index.size() / 2, ClientLibrary::progress);
         spreads.clear();
         revision = ClientLibrary.revision();
-        int spread = Math.max(0, fresh.find(here));
+        tabs = new ChapterTabs(library, book, chapter -> fresh.find(new PageRef(chapter, "")) >= 0);
+        int spread = contents == null ? Math.max(0, fresh.find(LAST_OPENED.getOrDefault(bookId, PageRef.INDEX))) : fresh.nearest(contents, turner.target());
         if (turner == null) {
             turner = new PageTurner(fresh.size(), spread, ClientConfig.turnMillis());
         } else if (!fresh.equals(contents)) {
@@ -375,7 +372,7 @@ public class BookScreen extends CanvasScreen {
             return true;
         }
         ItemStack item = itemAt(event.x(), event.y());
-        if (!item.isEmpty() && RecipeViewer.isThere()) {
+        if (!item.isEmpty() && RecipeViewer.isThere() && (rightClick || !wantsClick(event.x(), event.y()))) {
             if (rightClick) {
                 lookUp(item, true);
             } else {
@@ -437,6 +434,11 @@ public class BookScreen extends CanvasScreen {
         }
         boolean right = x >= Page.WIDTH;
         return page(turner.target(), right).itemAt(right ? x - Page.WIDTH : x, y);
+    }
+
+    private boolean wantsClick(double mouseX, double mouseY) {
+        boolean right = mouseX >= left + Page.WIDTH;
+        return page(turner.target(), right).wantsClick((int) mouseX - (right ? left + Page.WIDTH : left), (int) mouseY - top);
     }
 
     private void press(double x, boolean right, boolean atEdge) {

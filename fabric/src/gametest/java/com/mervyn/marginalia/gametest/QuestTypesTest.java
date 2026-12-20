@@ -22,6 +22,7 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 
 import static com.mervyn.marginalia.gametest.BookScreenTest.check;
@@ -91,9 +92,9 @@ public class QuestTypesTest implements FabricClientGameTest {
             context.waitFor(minecraft -> ClientLibrary.progress(HIGH_GROUND).complete());
             int before = server.computeOnServer(running -> player(running).totalExperience);
             context.runOnClient(minecraft -> {
-                Services.NETWORK.toServer(new ClaimPayload(STRETCH));
-                Services.NETWORK.toServer(new ClaimPayload(HIGH_GROUND));
-                Services.NETWORK.toServer(new ClaimPayload(HIGH_GROUND));
+                Services.NETWORK.toServer(new ClaimPayload(STRETCH, Map.of()));
+                Services.NETWORK.toServer(new ClaimPayload(HIGH_GROUND, Map.of()));
+                Services.NETWORK.toServer(new ClaimPayload(HIGH_GROUND, Map.of()));
             });
             context.waitFor(minecraft -> !ClientLibrary.progress(HIGH_GROUND).claimed().isEmpty());
             context.waitTicks(5);

@@ -20,7 +20,10 @@ public record ProgressPayload(Map<String, QuestProgress> quests, boolean everyth
             ByteBufCodecs.map(HashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.VAR_INT), QuestProgress::counts,
             ByteBufCodecs.BOOL, QuestProgress::complete,
             ByteBufCodecs.collection(HashSet::new, ByteBufCodecs.STRING_UTF8), progress -> new HashSet<>(progress.claimed()),
-            (counts, complete, claimed) -> new QuestProgress(counts, Map.of(), complete, claimed, Set.of()));
+            ByteBufCodecs.map(HashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.STRING_UTF8), progress -> new HashMap<>(progress.picks()),
+            ByteBufCodecs.VAR_INT, QuestProgress::times,
+            ByteBufCodecs.VAR_LONG, QuestProgress::finishedAt,
+            (counts, complete, claimed, picks, times, finishedAt) -> new QuestProgress(counts, Map.of(), complete, claimed, picks, Set.of(), times, finishedAt));
 
     public static final StreamCodec<ByteBuf, ProgressPayload> CODEC = StreamCodec.composite(
             ByteBufCodecs.map(HashMap::new, ByteBufCodecs.STRING_UTF8, PROGRESS), ProgressPayload::quests,

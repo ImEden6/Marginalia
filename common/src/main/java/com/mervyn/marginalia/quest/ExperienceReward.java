@@ -21,7 +21,7 @@ public record ExperienceReward(int points, int levels) implements GivenReward {
             : DataResult.error(() -> "an experience reward needs points or levels"));
 
     @Override
-    public void give(ServerPlayer player) {
+    public void give(ServerPlayer player, String pick) {
         player.giveExperiencePoints(points);
         player.giveExperienceLevels(levels);
     }

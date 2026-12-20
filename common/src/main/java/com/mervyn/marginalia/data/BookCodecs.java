@@ -12,14 +12,20 @@ import com.mervyn.marginalia.core.Spot;
 import com.mervyn.marginalia.core.Widget;
 import com.mervyn.marginalia.quest.AdvancementObjective;
 import com.mervyn.marginalia.quest.CheckmarkObjective;
+import com.mervyn.marginalia.quest.ChoiceReward;
 import com.mervyn.marginalia.quest.CommandReward;
+import com.mervyn.marginalia.quest.EnergyObjective;
+import com.mervyn.marginalia.quest.ExperienceObjective;
 import com.mervyn.marginalia.quest.ExperienceReward;
+import com.mervyn.marginalia.quest.FluidObjective;
 import com.mervyn.marginalia.quest.GivenReward;
 import com.mervyn.marginalia.quest.ItemObjective;
 import com.mervyn.marginalia.quest.ItemReward;
 import com.mervyn.marginalia.quest.LocationObjective;
+import com.mervyn.marginalia.quest.LookObjective;
 import com.mervyn.marginalia.quest.LootReward;
 import com.mervyn.marginalia.quest.StatObjective;
+import com.mervyn.marginalia.quest.TagObjective;
 import com.mervyn.marginalia.quest.TrackedObjective;
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
@@ -36,9 +42,12 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public class BookCodecs {
 
@@ -118,7 +127,12 @@ public class BookCodecs {
             "marginalia:checkmark", CheckmarkObjective.CODEC,
             "marginalia:stat", StatObjective.CODEC,
             "marginalia:advancement", AdvancementObjective.CODEC,
-            "marginalia:location", LocationObjective.CODEC);
+            "marginalia:location", LocationObjective.CODEC,
+            "marginalia:look_at", LookObjective.CODEC,
+            "marginalia:experience", ExperienceObjective.CODEC,
+            "marginalia:tag", TagObjective.CODEC,
+            "marginalia:fluid", FluidObjective.CODEC,
+            "marginalia:energy", EnergyObjective.CODEC);
 
     private static final Map<String, MapCodec<? extends GivenReward>> REWARDS = Map.of(
             "marginalia:item", ItemReward.CODEC,
@@ -126,17 +140,42 @@ public class BookCodecs {
             "marginalia:command", CommandReward.CODEC,
             "marginalia:loot_table", LootReward.CODEC);
 
+    private static final MapCodec<ChoiceReward> CHOICE = RecordCodecBuilder.mapCodec(instance -> instance.group(
+            ExtraCodecs.nonEmptyMap(Codec.unboundedMap(Codec.STRING, BookCodecs.<GivenReward>byType("reward", REWARDS))).fieldOf("options").forGetter(ChoiceReward::options),
+            LINE.optionalFieldOf("label").forGetter(ChoiceReward::label)
+    ).apply(instance, ChoiceReward::new));
+
+    private static final Map<String, MapCodec<? extends GivenReward>> REWARDS_AND_CHOICES = Stream.concat(REWARDS.entrySet().stream(), Stream.of(Map.entry("marginalia:choice", CHOICE)))
+            .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
+
+    private static final Codec<Quest.Hidden> HIDDEN = Codec.STRING.comapFlatMap(when -> switch (when) {
+        case "until_unlocked" -> DataResult.success(Quest.Hidden.UNTIL_UNLOCKED);
+        case "until_complete" -> DataResult.success(Quest.Hidden.UNTIL_COMPLETE);
+        default -> DataResult.error(() -> "hidden can be until_unlocked or until_complete, not " + when);
+    }, hidden -> hidden.name().toLowerCase(Locale.ROOT));
+
+    private static final MapCodec<Quest.Rules> RULES = RecordCodecBuilder.mapCodec(instance -> instance.group(
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("requires_count", Quest.Rules.ALL).forGetter(Quest.Rules::requiresCount),
+            Codec.BOOL.optionalFieldOf("optional", false).forGetter(Quest.Rules::optional),
+            HIDDEN.optionalFieldOf("hidden", Quest.Hidden.NEVER).forGetter(Quest.Rules::hidden),
+            Codec.BOOL.optionalFieldOf("early_progress", false).forGetter(Quest.Rules::earlyProgress),
+            Codec.BOOL.optionalFieldOf("repeatable", false).forGetter(Quest.Rules::repeatable),
+            ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("cooldown", 0).forGetter(Quest.Rules::cooldown)
+    ).apply(instance, Quest.Rules::new));
+
     private static final Codec<Quest> QUEST = RecordCodecBuilder.create(instance -> instance.group(
             LINE.fieldOf("title").forGetter(Quest::title),
             Codec.STRING.listOf().optionalFieldOf("requires", List.of()).forGetter(Quest::requires),
+            RULES.forGetter(Quest::rules),
             Codec.unboundedMap(Codec.STRING, byType("objective", OBJECTIVES)).fieldOf("objectives").forGetter(quest -> cast(quest.objectives())),
-            Codec.unboundedMap(Codec.STRING, byType("reward", REWARDS)).optionalFieldOf("rewards", Map.of()).forGetter(quest -> cast(quest.rewards()))
-    ).apply(instance, (title, requires, objectives, rewards) -> new Quest(title, requires, cast(objectives), cast(rewards))));
+            Codec.unboundedMap(Codec.STRING, byType("reward", REWARDS_AND_CHOICES)).optionalFieldOf("rewards", Map.of()).forGetter(quest -> cast(quest.rewards()))
+    ).apply(instance, (title, requires, rules, objectives, rewards) -> new Quest(title, requires, rules, cast(objectives), cast(rewards))));
 
     private static final Codec<List<Widget>> PAGE = byType("widget", WIDGETS).listOf();
 
     private static final Codec<Spread> SPREAD = RecordCodecBuilder.create(instance -> instance.group(
             Codec.STRING.fieldOf("id").forGetter(Spread::id),
+            Codec.STRING.optionalFieldOf("quest").forGetter(Spread::quest),
             PAGE.optionalFieldOf("left", List.of()).forGetter(Spread::left),
             PAGE.optionalFieldOf("right", List.of()).forGetter(Spread::right)
     ).apply(instance, Spread::new));

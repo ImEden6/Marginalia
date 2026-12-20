@@ -88,9 +88,14 @@ public class StickyNotes {
                     addPrinted(page, spread.right(), true);
                 }
             }
-            now.notes().forEach(note -> papers.add(new Paper(font, note)));
+            now.notes().stream().filter(note -> !isHidden(library, note.page())).forEach(note -> papers.add(new Paper(font, note)));
         }
         return papers;
+    }
+
+    private static boolean isHidden(Library library, PageRef page) {
+        return library.chapters().containsKey(page.chapter()) && library.chapters().get(page.chapter()).spreads().stream()
+                .anyMatch(spread -> spread.id().equals(page.spread()) && library.isHidden(page.chapter(), spread, ClientLibrary::progress));
     }
 
     private void addPrinted(PageRef page, List<Widget> widgets, boolean right) {

@@ -11,6 +11,7 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 public class ChapterTabs {
 
@@ -31,9 +32,13 @@ public class ChapterTabs {
     private final List<Tab> tabs = new ArrayList<>();
 
     public ChapterTabs(Library library, Book book) {
+        this(library, book, chapter -> !library.chapters().get(chapter).spreads().isEmpty());
+    }
+
+    public ChapterTabs(Library library, Book book, Predicate<String> shows) {
         for (String id : book.chapters()) {
             Chapter chapter = library.chapters().get(id);
-            if (chapter != null && !chapter.spreads().isEmpty()) {
+            if (chapter != null && shows.test(id)) {
                 String colour = chapter.tabColour().isEmpty() ? USUAL_ORDER.get(tabs.size() % USUAL_ORDER.size()) : chapter.tabColour();
                 tabs.add(new Tab(id, TextBlock.styled(chapter.title()), new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(chapter.icon()))), Ink.ink().dyed(colour)));
             }

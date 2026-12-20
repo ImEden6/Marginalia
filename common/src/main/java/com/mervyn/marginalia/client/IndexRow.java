@@ -20,6 +20,7 @@ public class IndexRow implements Block {
     private final FormattedCharSequence tally;
     private final int tallyWidth;
     private final ItemStack icon;
+    private final boolean optional;
     private final boolean done;
     private final boolean locked;
     private final boolean reward;
@@ -27,12 +28,13 @@ public class IndexRow implements Block {
     private final Moments moments;
     private final String quest;
 
-    private IndexRow(Font font, boolean chapter, Moments moments, String quest, Component title, Component tally, ItemStack icon, boolean done, boolean locked, boolean reward, Runnable open) {
+    private IndexRow(Font font, boolean chapter, Moments moments, String quest, Component title, Component tally, ItemStack icon, boolean optional, boolean done, boolean locked, boolean reward, Runnable open) {
         this.chapter = chapter;
         this.title = font.split(title, Page.TEXT_WIDTH - TEXT_X - (tally == CommonComponents.EMPTY ? 0 : font.width(tally) + 2) - (reward ? 11 : 0));
         this.tally = tally.getVisualOrderText();
         this.tallyWidth = font.width(tally);
         this.icon = icon;
+        this.optional = optional;
         this.done = done;
         this.locked = locked;
         this.reward = reward;
@@ -42,11 +44,11 @@ public class IndexRow implements Block {
     }
 
     public static IndexRow chapter(Font font, Component title, ItemStack icon, int done, int total, Runnable open) {
-        return new IndexRow(font, true, null, "", title.copy().withStyle(style -> style.withBold(true)), total == 0 ? CommonComponents.EMPTY : Component.translatable("marginalia.tally", done, total), icon, false, false, false, open);
+        return new IndexRow(font, true, null, "", title.copy().withStyle(style -> style.withBold(true)), total == 0 ? CommonComponents.EMPTY : Component.translatable("marginalia.tally", done, total), icon, false, false, false, false, open);
     }
 
-    public static IndexRow quest(Font font, Moments moments, String quest, Component title, boolean done, boolean locked, boolean reward, Runnable open) {
-        return new IndexRow(font, false, moments, quest, title, CommonComponents.EMPTY, ItemStack.EMPTY, done, locked, reward, open);
+    public static IndexRow quest(Font font, Moments moments, String quest, Component title, boolean optional, boolean done, boolean locked, boolean reward, Runnable open) {
+        return new IndexRow(font, false, moments, quest, title, CommonComponents.EMPTY, ItemStack.EMPTY, optional, done, locked, reward, open);
     }
 
     @Override
@@ -66,7 +68,7 @@ public class IndexRow implements Block {
         if (chapter) {
             canvas.item(icon, 0, 0);
         } else {
-            Marks.box(canvas, 5, 0);
+            Marks.box(canvas, 5, 0, optional);
             Marks.tick(canvas, 5, 0, moments.tick(quest, done));
         }
         for (int i = 0; i < title.size(); i++) {

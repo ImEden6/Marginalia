@@ -20,6 +20,10 @@ public interface Block {
         return false;
     }
 
+    default boolean wantsClick(int mouseX, int mouseY) {
+        return false;
+    }
+
     default ItemStack itemAt(int mouseX, int mouseY) {
         return ItemStack.EMPTY;
     }

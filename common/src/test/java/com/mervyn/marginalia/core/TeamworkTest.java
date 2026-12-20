@@ -53,7 +53,7 @@ class TeamworkTest {
         assertEquals(7, sees(ANN, ANN, BEN));
         assertEquals(7, sees(CAT, ANN, BEN, CAT));
         assertEquals(5, sees(ANN, ANN));
-        teamwork.finishIfDone(Set.of(ANN, BEN), ID, QUEST);
+        teamwork.finishIfDone(Set.of(ANN, BEN), ID, QUEST, 0);
         assertFalse(saved.get(ANN).complete());
     }
 
@@ -62,7 +62,7 @@ class TeamworkTest {
         has(ANN, 5);
         has(BEN, 5);
         assertEquals(8, sees(ANN, ANN, BEN, CAT));
-        teamwork.finishIfDone(Set.of(ANN, BEN, CAT), ID, QUEST);
+        teamwork.finishIfDone(Set.of(ANN, BEN, CAT), ID, QUEST, 0);
         assertTrue(canClaim(ANN) && canClaim(BEN) && canClaim(CAT));
         assertEquals(8, sees(CAT, CAT));
     }
@@ -70,8 +70,8 @@ class TeamworkTest {
     @Test
     void everyoneClaimsTheirOwnReward() {
         has(ANN, 8);
-        teamwork.finishIfDone(Set.of(ANN, BEN), ID, QUEST);
-        teamwork.claim(ANN, ID, QUEST, false);
+        teamwork.finishIfDone(Set.of(ANN, BEN), ID, QUEST, 0);
+        teamwork.claim(ANN, ID, QUEST, Map.of(), false);
         assertFalse(canClaim(ANN));
         assertTrue(canClaim(BEN));
     }
@@ -79,15 +79,15 @@ class TeamworkTest {
     @Test
     void oneRewardForTheTeamIsGoneForWhoeverLeft() {
         has(ANN, 8);
-        teamwork.finishIfDone(Set.of(ANN, BEN), ID, QUEST);
-        teamwork.claim(BEN, ID, QUEST, true);
+        teamwork.finishIfDone(Set.of(ANN, BEN), ID, QUEST, 0);
+        teamwork.claim(BEN, ID, QUEST, Map.of(), true);
         assertFalse(canClaim(ANN) || canClaim(BEN));
     }
 
     @Test
     void newcomersGetTheTickButNotTheReward() {
         has(ANN, 8);
-        teamwork.finishIfDone(Set.of(ANN), ID, QUEST);
+        teamwork.finishIfDone(Set.of(ANN), ID, QUEST, 0);
         teamwork.join(CAT, Set.of(ANN), ID, QUEST);
         assertTrue(saved.get(CAT).complete());
         assertFalse(canClaim(CAT));
@@ -97,22 +97,22 @@ class TeamworkTest {
     @Test
     void joiningNeverTakesAwayAnEarnedReward() {
         has(ANN, 8);
-        teamwork.finishIfDone(Set.of(ANN), ID, QUEST);
+        teamwork.finishIfDone(Set.of(ANN), ID, QUEST, 0);
         has(CAT, 8);
-        teamwork.finishIfDone(Set.of(CAT), ID, QUEST);
+        teamwork.finishIfDone(Set.of(CAT), ID, QUEST, 0);
         teamwork.join(CAT, Set.of(ANN), ID, QUEST);
         assertTrue(canClaim(CAT));
-        teamwork.claim(CAT, ID, QUEST, true);
+        teamwork.claim(CAT, ID, QUEST, Map.of(), true);
         assertTrue(canClaim(ANN));
     }
 
     @Test
     void someoneWhoFinishedEarlierDoesNotFinishItForTheRest() {
         has(ANN, 8);
-        teamwork.finishIfDone(Set.of(ANN), ID, QUEST);
+        teamwork.finishIfDone(Set.of(ANN), ID, QUEST, 0);
         has(BEN, 3);
         assertEquals(3, sees(BEN, ANN, BEN));
-        teamwork.finishIfDone(Set.of(ANN, BEN), ID, QUEST);
+        teamwork.finishIfDone(Set.of(ANN, BEN), ID, QUEST, 0);
         assertFalse(saved.get(BEN).complete());
     }
 }
