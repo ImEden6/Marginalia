@@ -9,6 +9,9 @@ the book model written in Java, are All Rights Reserved. Don't redistribute or
 reuse them outside this mod without permission. Resource packs that override
 them are fine, and so is shipping the unmodified jar in a modpack.
 
+The jars also contain JWebP by Glavo, which has its own licence. It's in
+META-INF/licenses/webp.txt inside the jar.
+
 MIT License
 
 Copyright (c) 2026 Mervyn
