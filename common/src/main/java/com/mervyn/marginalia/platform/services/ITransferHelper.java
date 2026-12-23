@@ -14,5 +14,7 @@ public interface ITransferHelper {
 
     boolean hasEnergy();
 
+    Component energyUnit();
+
     int drainEnergy(ServerPlayer player, int most);
 }

@@ -45,6 +45,11 @@ public class NeoForgeTransferHelper implements ITransferHelper {
     }
 
     @Override
+    public Component energyUnit() {
+        return Component.translatable("marginalia.unit.fe");
+    }
+
+    @Override
     public int drainEnergy(ServerPlayer player, int most) {
         return drain(player, most, (item, left, transaction) -> {
             EnergyHandler battery = item.getCapability(Capabilities.Energy.ITEM);

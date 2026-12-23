@@ -83,6 +83,11 @@ public class FabricTransferHelper implements ITransferHelper {
     }
 
     @Override
+    public Component energyUnit() {
+        return Component.translatable("marginalia.unit.e");
+    }
+
+    @Override
     public int drainEnergy(ServerPlayer player, int most) {
         return hasEnergy() ? FabricEnergy.drain(player, most) : 0;
     }

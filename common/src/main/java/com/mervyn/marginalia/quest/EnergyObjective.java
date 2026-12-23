@@ -60,6 +60,6 @@ public record EnergyObjective(int amount, Optional<Line> label, Optional<Item> i
 
     @Override
     public Component status(int count) {
-        return handIn(Component.translatable("marginalia.count.energy", count, amount), count);
+        return handIn(Component.translatable("marginalia.count.energy", count, amount, Services.TRANSFER.energyUnit()), count);
     }
 }

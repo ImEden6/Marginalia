@@ -7,6 +7,7 @@ import com.mervyn.marginalia.data.BookCodecs;
 import com.mervyn.marginalia.data.BookFiles;
 import com.mervyn.marginalia.editor.Entry;
 import com.google.gson.JsonObject;
+import com.mervyn.marginalia.quest.EnergyObjective;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -23,6 +24,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Predicate;
 
 import static com.mervyn.marginalia.gametest.BookScreenTest.check;
@@ -51,6 +53,7 @@ public class OptionsTest implements FabricClientGameTest {
             context.waitTicks(10);
 
             server.runOnServer(running -> List.of(Entry.OBJECTIVES, Entry.REWARDS, Entry.OPTIONS).forEach(list -> Entry.in(list).forEach(entry -> startsOut(list, entry))));
+            check("energy is counted in E", context.computeOnClient(minecraft -> new EnergyObjective(1000, Optional.empty(), Optional.empty()).status(0).getString()).equals("Hand in\n0 / 1000 E"));
             lockedPages();
             earlyProgress();
             handIns();
