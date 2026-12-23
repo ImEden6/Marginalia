@@ -21,6 +21,7 @@
             "com.mervyn.marginalia.gametest.ImportTest",
             "com.mervyn.marginalia.gametest.OptionsTest",
             "com.mervyn.marginalia.gametest.PicturesTest",
+            "com.mervyn.marginalia.gametest.FormatTest",
             "com.mervyn.marginalia.gametest.DedicatedServerTest"
         ]
     },

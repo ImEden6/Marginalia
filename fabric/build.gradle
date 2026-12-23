@@ -43,6 +43,10 @@ fabricApi {
 
 sourceSets.gametest.resources.srcDir rootProject.file('sample')
 
+tasks.named('processGametestResources') {
+    from rootProject.file('FORMAT.md')
+}
+
 configurations {
     gametestCompileOnly.extendsFrom compileOnly
 }
