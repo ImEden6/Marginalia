@@ -7,7 +7,13 @@
     "authors": [
         "${mod_author}"
     ],
+    "contact": {
+        "homepage": "https://github.com/ImEden6/Marginalia",
+        "sources": "https://github.com/ImEden6/Marginalia",
+        "issues": "https://github.com/ImEden6/Marginalia/issues"
+    },
     "license": "${license}",
+    "icon": "icon.png",
     "environment": "*",
     "entrypoints": {
         "main": [
