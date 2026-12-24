@@ -190,7 +190,9 @@ class Tasks {
             pictured = true;
         }
         int width = Spot.TEXT_WIDTH - TEXT_LEFT - (pictured ? PICTURE_WIDTH : 0);
-        int lines = TextSize.lines((!stat || title.isPresent() ? "" : mined ? MINED : KILL) + game.plain(name), false, width);
+        String text = (!stat || title.isPresent() ? "" : mined ? MINED : KILL) + game.plain(name);
+        List<String> shown = type.equals("marginalia:item") && title.isEmpty() ? items(task).stream().flatMap(item -> game.shownNames(item).stream()).toList() : List.of(text);
+        int lines = shown.stream().mapToInt(line -> TextSize.lines(line, false, width)).max().orElse(1);
         int status = objective.has("amount") ? HAND_IN + TextSize.lines(string(objective, "amount") + " / " + string(objective, "amount") + " mB", false, width)
                 : type.equals("marginalia:experience") ? HAND_IN + 1
                 : stat || objective.has("count") || objective.has("consume") ? 1 : 0;
@@ -251,13 +253,17 @@ class Tasks {
         return typed("checkmark");
     }
 
+    private List<String> items(JsonObject task) {
+        return ItemMatch.read(task.get("item")).items().stream().flatMap(item -> known(Game.Kind.ITEM, item).stream()).distinct().toList();
+    }
+
     private JsonObject item(JsonObject task, String quest, String where) {
         ItemMatch match = ItemMatch.read(task.get("item"));
         if (!match.understood()) {
             report.add(Loss.FILTER, where);
             return typed("checkmark");
         }
-        List<String> items = match.items().stream().flatMap(item -> known(Game.Kind.ITEM, item).stream()).distinct().toList();
+        List<String> items = items(task);
         if (items.isEmpty()) {
             return gone(String.join(", ", match.items()), where);
         }

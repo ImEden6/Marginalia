@@ -14,6 +14,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.LiquidBlock;
 
 import java.io.IOException;
@@ -93,6 +95,23 @@ class ServerGame implements Game {
         AdvancementHolder advancement = name != null && kind == Kind.ADVANCEMENT ? server.getAdvancements().get(name) : null;
         return new Line(advancement == null ? Game.readable(id)
                 : advancement.value().display().map(DisplayInfo::getTitle).map(title -> title.getString()).orElse(Game.readable(id)), false);
+    }
+
+    @Override
+    public List<String> shownNames(String item) {
+        if (!item.startsWith("#")) {
+            return List.of(shownName(BuiltInRegistries.ITEM.getValue(Identifier.parse(item))));
+        }
+        return BuiltInRegistries.ITEM.get(TagKey.create(Registries.ITEM, Identifier.parse(item.substring(1)))).stream()
+                .flatMap(tag -> tag.stream()).map(found -> shownName(found.value())).toList();
+    }
+
+    private String shownName(Item item) {
+        String key = item.getDescriptionId();
+        if (packTexts.containsKey(key) || !Language.getInstance().has(key)) {
+            return plain(name(Kind.ITEM, BuiltInRegistries.ITEM.getKey(item).toString()));
+        }
+        return new ItemStack(item).getHoverName().getString();
     }
 
     @Override

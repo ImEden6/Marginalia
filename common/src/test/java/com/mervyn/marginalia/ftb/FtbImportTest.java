@@ -31,6 +31,11 @@ class FtbImportTest {
         }
 
         @Override
+        public List<String> shownNames(String item) {
+            return item.equals("#c:dials") ? List.of("Dial", "Dial that hasn't been set to anything yet, so turn it first") : List.of(Game.readable(item));
+        }
+
+        @Override
         public String translate(String key) {
             return key.equals("pack.hello") ? "Hello &lthere" : null;
         }
@@ -325,6 +330,15 @@ class FtbImportTest {
         assertEquals(json("{\"type\": \"marginalia:stat\", \"stat\": \"minecraft:mined\", \"of\": \"minecraft:coal_ore\", \"count\": 16}"),
                 objective("{ id: \"T\", type: \"questsadditions:break\", block_type: 0, block: \"minecraft:coal_ore\", value: 16L }"));
         assertEquals(0, made.report().size());
+    }
+
+    @Test
+    void measuresTheNamesThePageShows() throws IOException {
+        String fits = "{ id: \"C1\", filename: \"first\", quests: [{ id: \"Q\", title: \"Quest\", tasks: [" + "{ type: \"item\", item: \"minecraft:apple\" }, ".repeat(5) + "%s] }] }";
+        convert("{ }", fits.formatted("{ type: \"item\", item: \"minecraft:dial\" }"), "{ }");
+        assertEquals(0, made.report().count(Loss.TOO_TALL));
+        convert("{ }", fits.formatted("{ type: \"item\", item: { id: \"ftbfiltersystem:smart_filter\", components: { \"ftbfiltersystem:filter\": \"item_tag(c:dials)\" } } }"), "{ }");
+        assertEquals(1, made.report().count(Loss.TOO_TALL));
     }
 
     @Test

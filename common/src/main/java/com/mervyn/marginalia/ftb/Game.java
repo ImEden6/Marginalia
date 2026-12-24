@@ -2,6 +2,8 @@ package com.mervyn.marginalia.ftb;
 
 import com.mervyn.marginalia.core.Line;
 
+import java.util.List;
+
 public interface Game {
 
     enum Kind {
@@ -11,6 +13,8 @@ public interface Game {
     boolean has(Kind kind, String id);
 
     Line name(Kind kind, String id);
+
+    List<String> shownNames(String item);
 
     String translate(String key);
 
