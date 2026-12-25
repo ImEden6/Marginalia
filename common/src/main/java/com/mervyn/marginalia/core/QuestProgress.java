@@ -33,6 +33,12 @@ public record QuestProgress(Map<String, Integer> counts, Map<String, Integer> st
         return new QuestProgress(Map.copyOf(counts), starts, complete, claimed, picks, together, times, finishedAt);
     }
 
+    public QuestProgress fill(Quest quest, Set<String> done) {
+        Map<String, Integer> all = new HashMap<>(counts);
+        done.forEach(name -> all.merge(name, quest.objectives().get(name).count(), Math::max));
+        return count(all);
+    }
+
     public QuestProgress start(String objective, int value) {
         Map<String, Integer> all = new HashMap<>(starts);
         all.put(objective, value);

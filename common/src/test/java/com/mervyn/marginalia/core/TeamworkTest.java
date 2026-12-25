@@ -58,6 +58,18 @@ class TeamworkTest {
     }
 
     @Test
+    void aFullBoxStaysFullWhileTheRestIsMissing() {
+        Quest two = new Quest(Line.EMPTY, List.of(), Map.of("logs", () -> 8, "planks", () -> 4), Map.of());
+        has(ANN, 5);
+        has(BEN, 3);
+        teamwork.finishIfDone(Set.of(ANN, BEN), ID, two, 0);
+        assertFalse(saved.get(ANN).complete());
+        assertEquals(8, saved.get(ANN).count("logs"));
+        assertEquals(8, saved.get(BEN).count("logs"));
+        assertEquals(0, saved.get(ANN).count("planks"));
+    }
+
+    @Test
     void finishingTogetherCountsForEveryone() {
         has(ANN, 5);
         has(BEN, 5);

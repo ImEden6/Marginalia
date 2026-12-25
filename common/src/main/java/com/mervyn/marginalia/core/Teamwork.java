@@ -41,8 +41,18 @@ public record Teamwork(Records records) {
     public void finishIfDone(Set<UUID> team, String id, Quest quest, long now) {
         Set<UUID> working = working(team, id);
         Map<String, Integer> sums = sum(working, id, quest);
-        if (quest.objectives().entrySet().stream().allMatch(entry -> sums.getOrDefault(entry.getKey(), 0) >= entry.getValue().count())) {
+        Set<String> done = quest.objectives().keySet().stream()
+                .filter(name -> sums.getOrDefault(name, 0) >= quest.objectives().get(name).count()).collect(Collectors.toSet());
+        if (done.size() == quest.objectives().size()) {
             working.forEach(member -> records.put(member, id, records.get(member, id).finish(quest, working, now)));
+        } else {
+            working.forEach(member -> keep(member, id, records.get(member, id).fill(quest, done)));
+        }
+    }
+
+    private void keep(UUID member, String id, QuestProgress filled) {
+        if (!filled.equals(records.get(member, id))) {
+            records.put(member, id, filled);
         }
     }
 
