@@ -20,6 +20,11 @@ public record OneOrTag<T>(Registry<T> registry, ExtraCodecs.TagOrElementLocation
         return id.tag() ? registry.wrapAsHolder(value).is(TagKey.create(registry.key(), id.id())) : value == registry.getValue(id.id());
     }
 
+    Optional<String> problem() {
+        return id.tag() && !registry.getTagOrEmpty(TagKey.create(registry.key(), id.id())).iterator().hasNext()
+                ? Optional.of("asks for " + id + ", but nothing has that tag") : Optional.empty();
+    }
+
     Optional<T> one() {
         return id.tag() ? Optional.empty() : registry.getOptional(id.id());
     }

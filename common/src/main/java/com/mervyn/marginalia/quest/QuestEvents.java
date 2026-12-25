@@ -14,6 +14,7 @@ import com.mervyn.marginalia.network.BooksPayload;
 import com.mervyn.marginalia.network.ChapterPayload;
 import com.mervyn.marginalia.network.ClaimPayload;
 import com.mervyn.marginalia.network.ClickPayload;
+import com.mervyn.marginalia.network.NothingPayload;
 import com.mervyn.marginalia.network.ProgressPayload;
 import com.mervyn.marginalia.network.RepeatPayload;
 import com.mervyn.marginalia.platform.Services;
@@ -38,7 +39,10 @@ import java.util.stream.Stream;
 public class QuestEvents {
 
     private static final int CHECK_INTERVAL = 20;
+    private static final int INVENTORY_INTERVAL = 5;
     private static final Map<UUID, Map<String, QuestProgress>> SHOWN = new HashMap<>();
+    private static final Map<UUID, ClickPayload> CHOSEN = new HashMap<>();
+    private static final Map<UUID, Integer> INVENTORIES = new HashMap<>();
 
     private interface QuestVisitor {
 
@@ -89,7 +93,14 @@ public class QuestEvents {
                 refresh(player);
                 JournalNotes.wear(player, quest -> SHOWN.get(player.getUUID()).getOrDefault(quest, QuestProgress.EMPTY));
             });
+        } else if (server.getTickCount() % INVENTORY_INTERVAL == 0) {
+            server.getPlayerList().getPlayers().stream().filter(QuestEvents::hasNewItems).forEach(QuestEvents::measure);
         }
+    }
+
+    private static boolean hasNewItems(ServerPlayer player) {
+        int changes = player.getInventory().getTimesChanged();
+        return !Objects.equals(INVENTORIES.put(player.getUUID(), changes), changes);
     }
 
     private static void giveNewBooks(ServerPlayer player) {
@@ -157,7 +168,9 @@ public class QuestEvents {
                 if (start.isPresent()) {
                     after = after.start(name, start.getAsInt());
                 }
-                counts.put(name, objective.measure(player, after.starts().getOrDefault(name, 0), before.count(name)));
+                if (before.count(name) < objective.count()) {
+                    counts.put(name, objective.measure(player, after.starts().getOrDefault(name, 0), before.count(name)));
+                }
             }
             counts.values().removeIf(count -> count == 0);
             after = after.count(counts);
@@ -183,24 +196,64 @@ public class QuestEvents {
                 : Set.of(player.getUUID());
     }
 
-    public static void click(ServerPlayer player, ClickPayload payload) {
-        Quest quest = BookFiles.loaded().library().quest(payload.quest());
-        if (quest == null || !(quest.objectives().get(payload.objective()) instanceof TrackedObjective objective) || !JournalItem.isCarriedBy(player)) {
-            return;
+    private static TrackedObjective unfinished(ServerPlayer player, ClickPayload line) {
+        Quest quest = BookFiles.loaded().library().quest(line.quest());
+        if (quest == null || !(quest.objectives().get(line.objective()) instanceof TrackedObjective objective) || !JournalItem.isCarriedBy(player)) {
+            return null;
         }
         QuestSavedData data = QuestSavedData.of(player.level().getServer());
-        QuestProgress before = data.get(player.getUUID(), payload.quest());
-        if (before.complete() || !isUnlocked(player, data, payload.quest())) {
+        return !data.get(player.getUUID(), line.quest()).complete() && isUnlocked(player, data, line.quest()) && soFar(player, line) < objective.count() ? objective : null;
+    }
+
+    private static int soFar(ServerPlayer player, ClickPayload line) {
+        return new Teamwork(QuestSavedData.of(player.level().getServer()))
+                .seenBy(player.getUUID(), sharers(player, line.quest()), line.quest(), BookFiles.loaded().library().quest(line.quest())).count(line.objective());
+    }
+
+    public static void click(ServerPlayer player, ClickPayload line) {
+        TrackedObjective objective = unfinished(player, line);
+        if (objective == null) {
             return;
         }
-        Set<UUID> sharers = sharers(player, payload.quest());
-        Teamwork teamwork = new Teamwork(data);
-        int soFar = teamwork.seenBy(player.getUUID(), sharers, payload.quest(), quest).count(payload.objective());
+        if (objective.drainsBlocks()) {
+            CHOSEN.put(player.getUUID(), line);
+        }
+        int soFar = soFar(player, line);
+        int handedIn = objective.click(player, soFar) - soFar;
+        if (handedIn == 0) {
+            Services.NETWORK.toPlayer(player, new NothingPayload(line.quest(), line.objective()));
+        } else {
+            handIn(player, line, handedIn);
+        }
+    }
+
+    public static void touch(ServerPlayer player, Touch block) {
+        ClickPayload line = CHOSEN.get(player.getUUID());
+        TrackedObjective objective = line == null ? null : unfinished(player, line);
+        if (objective == null) {
+            player.sendOverlayMessage(Component.translatable("marginalia.touch.choose"));
+            return;
+        }
+        int soFar = soFar(player, line);
+        int after = objective.drain(block, soFar);
+        if (after == soFar) {
+            player.sendOverlayMessage(Component.translatable("marginalia.touch.nothing", GivenReward.text(BookFiles.loaded().library().quest(line.quest()).title())));
+        } else {
+            player.sendOverlayMessage(Component.translatable("marginalia.touch.handed_in", objective.amount(after)));
+            handIn(player, line, after - soFar);
+        }
+    }
+
+    private static void handIn(ServerPlayer player, ClickPayload line, int amount) {
+        Quest quest = BookFiles.loaded().library().quest(line.quest());
+        QuestSavedData data = QuestSavedData.of(player.level().getServer());
+        QuestProgress before = data.get(player.getUUID(), line.quest());
         Map<String, Integer> counts = new HashMap<>(before.counts());
-        counts.merge(payload.objective(), objective.click(player, soFar) - soFar, Integer::sum);
-        data.put(player.getUUID(), payload.quest(), before.count(counts));
+        counts.merge(line.objective(), amount, Integer::sum);
+        data.put(player.getUUID(), line.quest(), before.count(counts));
+        Set<UUID> sharers = sharers(player, line.quest());
         online(player.level().getServer(), sharers).forEach(QuestEvents::measure);
-        teamwork.finishIfDone(sharers, payload.quest(), quest, now(player));
+        new Teamwork(data).finishIfDone(sharers, line.quest(), quest, now(player));
         refresh(player.level().getServer(), sharers);
     }
 

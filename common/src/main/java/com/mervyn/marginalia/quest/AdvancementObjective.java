@@ -6,6 +6,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -30,6 +31,16 @@ public record AdvancementObjective(Identifier advancement, Optional<Line> label,
     public int measure(ServerPlayer player, int start, int soFar) {
         AdvancementHolder holder = player.level().getServer().getAdvancements().get(advancement);
         return holder != null && player.getAdvancements().getOrStartProgress(holder).isDone() ? 1 : 0;
+    }
+
+    @Override
+    public boolean staysDone() {
+        return true;
+    }
+
+    @Override
+    public Optional<String> problem(MinecraftServer server) {
+        return server.getAdvancements().get(advancement) == null ? Optional.of("asks for the advancement " + advancement + ", which does not exist") : Optional.empty();
     }
 
     @Override

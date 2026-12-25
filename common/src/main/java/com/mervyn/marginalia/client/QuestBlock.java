@@ -14,6 +14,7 @@ import com.mervyn.marginalia.quest.ChoiceReward;
 import com.mervyn.marginalia.quest.GivenReward;
 import com.mervyn.marginalia.quest.TrackedObjective;
 import com.mervyn.marginalia.recipe.RecipeViewer;
+import net.minecraft.ChatFormatting;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -272,6 +273,7 @@ public class QuestBlock implements Block {
         boolean clickable = canClick(row, progress);
         boolean opensRecipe = row.objective.wantsPictured() && RecipeViewer.isThere() && row.isOverPicture(mouseX, mouseY);
         boolean hovered = clickable && !opensRecipe && row.isOver(mouseX, mouseY);
+        boolean cameUpEmpty = Moments.isEmpty(Library.questId(id, row.name));
         int boxY = row.pictures.isEmpty() ? row.y - 1 : row.y + 3;
         float ticked = moments.objectiveTick(id, row.name, done);
         done = ticked == 1;
@@ -280,9 +282,14 @@ public class QuestBlock implements Block {
         if (!row.pictures.isEmpty()) {
             ItemStack shown = row.pictures.get(row.shown());
             canvas.item(shown, Row.PICTURE_X, row.y);
-            if (row.isOverPicture(mouseX, mouseY)) {
+            if (row.isOverPicture(mouseX, mouseY) && !cameUpEmpty) {
                 canvas.tooltip(shown);
             }
+        }
+        if (cameUpEmpty && !hovered) {
+            Moments.cameUpEmpty("");
+        } else if (hovered && (cameUpEmpty || !row.isOverPicture(mouseX, mouseY))) {
+            row.objective.howToHandIn().ifPresent(how -> canvas.tooltip(cameUpEmpty ? Component.empty().append(row.objective.nothingToHandIn().copy().withStyle(ChatFormatting.RED)).append("\n").append(how) : how));
         }
         List<FormattedCharSequence> status = status(row.objective.status(count).copy().withStyle(style -> style.withUnderlined(hovered)), row.textX);
         List<FormattedCharSequence> label = row.labels.get(row.shown());
@@ -448,6 +455,7 @@ public class QuestBlock implements Block {
         }
         for (Row row : rows) {
             if (canClick(row, progress) && row.isOver(mouseX, mouseY)) {
+                Moments.cameUpEmpty("");
                 Services.NETWORK.toServer(new ClickPayload(id, row.name));
                 return true;
             }

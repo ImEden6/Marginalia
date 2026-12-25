@@ -9,6 +9,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.Item;
@@ -55,6 +56,21 @@ public record FluidObjective(OneOrTag<Fluid> fluid, int amount, Optional<Line> l
     }
 
     @Override
+    public Optional<String> problem(MinecraftServer server) {
+        return fluid.problem();
+    }
+
+    @Override
+    public boolean drainsBlocks() {
+        return true;
+    }
+
+    @Override
+    public int drain(Touch block, int soFar) {
+        return soFar + Services.TRANSFER.drainFluid(block, fluid::matches, amount - soFar);
+    }
+
+    @Override
     public Component name() {
         return fluid.one().map(Services.TRANSFER::fluidName).orElse(Component.empty());
     }
@@ -65,7 +81,17 @@ public record FluidObjective(OneOrTag<Fluid> fluid, int amount, Optional<Line> l
     }
 
     @Override
+    public Component amount(int count) {
+        return Component.translatable("marginalia.count.fluid", count, amount);
+    }
+
+    @Override
+    public Optional<Component> howToHandIn() {
+        return Optional.of(Component.translatable("marginalia.how.fluid"));
+    }
+
+    @Override
     public Component status(int count) {
-        return handIn(Component.translatable("marginalia.count.fluid", count, amount), count);
+        return handIn(amount(count), count);
     }
 }

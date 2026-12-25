@@ -26,6 +26,7 @@ public class Payloads {
         registrar.toClient(BooksPayload.TYPE, BooksPayload.CODEC, ClientLibrary::receive);
         registrar.toClient(ChapterPayload.TYPE, ChapterPayload.CODEC, ClientLibrary::receive);
         registrar.toClient(ProgressPayload.TYPE, ProgressPayload.CODEC, ClientLibrary::receive);
+        registrar.toClient(NothingPayload.TYPE, NothingPayload.CODEC, ClientLibrary::receive);
         registrar.toClient(MayEditPayload.TYPE, MayEditPayload.CODEC, payload -> EditScreen.open());
         // Not a method reference: that loads EditScreen, and with it the client-only Screen, on dedicated servers.
         registrar.toClient(SavedPayload.TYPE, SavedPayload.CODEC, payload -> EditScreen.receive(payload));

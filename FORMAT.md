@@ -118,13 +118,16 @@ For photos, add `myphoto.webp.mcmeta` with `{ "texture": { "blur": true } }`, or
 | `marginalia:look_at` | `block` or `entity`, `distance` | Looking at it. The distance is the player's reach unless set |
 | `marginalia:experience` | `levels` or `points`, `consume` | Having that much, or paying it |
 | `marginalia:tag` | `tag`, `label` | Having a tag from `/tag`, which works as a game stage |
-| `marginalia:fluid` | `fluid`, `amount` in mB | Handed in from buckets and tanks |
-| `marginalia:energy` | `amount` | Handed in from charged items |
+| `marginalia:fluid` | `fluid`, `amount` in mB | Handed in from buckets and tanks, carried or placed |
+| `marginalia:energy` | `amount` | Handed in from charged items or placed batteries |
 
 - All of them take a `label`. Anything that names a `#tag` for a block, mob or fluid needs one. An `item` tag without one cycles through the names of its items.
 - All except `item` and `checkmark` take an `icon`, which is an item.
 - `stat` counts from when the quest unlocks. `"count_earlier": true` counts what the player did before that too.
-- A bucket is all or nothing, so 1500 mB can't be filled with buckets alone.
+- A full box stays ticked, even if the player uses the item up or loses the levels again. Stat, look and location boxes work the same way.
+- Handing in items takes plain ones before enchanted, renamed or damaged ones. It never takes armour the player is wearing, or a shulker box or bundle with things in it.
+- For fluid or energy, the player clicks the line in the book. To use a placed tank or battery, they click the line first, then sneak and right-click the block with the book. That works on any block that gives its fluid or energy to pipes and cables.
+- A bucket is all or nothing. If less than a bucket is still missing, the book takes a whole one and the rest is wasted.
 - On Fabric, energy needs a mod that comes with Team Reborn Energy. `/marginalia check` tells you if nothing in the pack does.
 
 ## Rewards

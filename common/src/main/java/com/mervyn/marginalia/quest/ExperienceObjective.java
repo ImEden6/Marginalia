@@ -64,6 +64,16 @@ public record ExperienceObjective(Optional<Integer> levels, Optional<Integer> po
     }
 
     @Override
+    public boolean staysDone() {
+        return !consume;
+    }
+
+    @Override
+    public Optional<Component> howToHandIn() {
+        return Optional.of(Component.translatable("marginalia.how.experience"));
+    }
+
+    @Override
     public Component name() {
         return Component.translatable("marginalia.experience");
     }
@@ -74,8 +84,12 @@ public record ExperienceObjective(Optional<Integer> levels, Optional<Integer> po
     }
 
     @Override
+    public Component amount(int count) {
+        return Component.translatable(levels.isPresent() ? "marginalia.count.levels" : "marginalia.count.points", count, count());
+    }
+
+    @Override
     public Component status(int count) {
-        Component amount = Component.translatable(levels.isPresent() ? "marginalia.count.levels" : "marginalia.count.points", count, count());
-        return consume ? handIn(amount, count) : amount;
+        return consume ? handIn(amount(count), count) : amount(count);
     }
 }

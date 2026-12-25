@@ -9,11 +9,14 @@
       "jumps": {"type": "marginalia:stat", "stat": "minecraft:custom", "of": "minecraft:jump", "count": 5}}},
     "pay": {"title": "Pay up", "requires": ["any"], "objectives": {
       "levels": {"type": "marginalia:experience", "levels": 5, "consume": true},
-      "lava": {"type": "marginalia:fluid", "fluid": "minecraft:lava", "amount": 2000}},
+      "lava": {"type": "marginalia:fluid", "fluid": "minecraft:lava", "amount": 1500}},
       "rewards": {"bread": {"type": "marginalia:item", "item": "minecraft:bread"}, "tool": {"type": "marginalia:choice", "options": {
         "axe": {"type": "marginalia:item", "item": "minecraft:iron_axe"},
         "pickaxe": {"type": "marginalia:item", "item": "minecraft:iron_pickaxe"},
         "arrows": {"type": "marginalia:item", "item": "minecraft:arrow", "count": 16}}}}},
+    "build": {"title": "Set up camp", "optional": true, "objectives": {
+      "table": {"type": "marginalia:item", "item": "minecraft:crafting_table"},
+      "never": {"type": "marginalia:tag", "tag": "never", "label": "Never"}}},
     "daily": {"title": "Daily cobble", "repeatable": true, "cooldown": 6, "objectives": {
       "cobble": {"type": "marginalia:item", "item": "minecraft:cobblestone", "count": 4, "consume": true}},
       "rewards": {"apple": {"type": "marginalia:item", "item": "minecraft:apple"}}},

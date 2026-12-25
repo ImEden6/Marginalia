@@ -31,6 +31,11 @@ public record TagObjective(String tag, Optional<Line> label, Optional<Item> icon
     }
 
     @Override
+    public boolean staysDone() {
+        return true;
+    }
+
+    @Override
     public List<ItemStack> pictures() {
         return icon.map(ItemStack::new).stream().toList();
     }

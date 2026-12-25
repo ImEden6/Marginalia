@@ -2,9 +2,7 @@ package com.mervyn.marginalia.quest;
 
 import com.google.gson.JsonElement;
 import com.mervyn.marginalia.Constants;
-import com.mervyn.marginalia.core.Library;
 import com.mervyn.marginalia.core.Line;
-import com.mervyn.marginalia.core.Objective;
 import com.mervyn.marginalia.data.BookCodecs;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
@@ -18,7 +16,6 @@ import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -45,22 +42,12 @@ public class LocationObjective implements TrackedObjective {
         return LocationPredicate.CODEC.parse(registries.createSerializationContext(JsonOps.INSTANCE), location);
     }
 
-    private Optional<String> problem(MinecraftServer server) {
+    @Override
+    public Optional<String> problem(MinecraftServer server) {
         DataResult<LocationPredicate> parsed = parse(server.registryAccess());
         return parsed.error().map(DataResult.Error::message).or(() -> parsed.result().flatMap(LocationPredicate::dimension)
-                .filter(dimension -> server.getLevel(dimension) == null).map(dimension -> "there is no dimension " + dimension.identifier()));
-    }
-
-    public static List<String> problems(Library library, MinecraftServer server) {
-        List<String> problems = new ArrayList<>();
-        for (String id : library.questIds()) {
-            for (Objective objective : library.quest(id).objectives().values()) {
-                if (objective instanceof LocationObjective place) {
-                    place.problem(server).ifPresent(problem -> problems.add("quest " + id + " has a location that can't be used: " + problem));
-                }
-            }
-        }
-        return problems;
+                        .filter(dimension -> server.getLevel(dimension) == null).map(dimension -> "there is no dimension " + dimension.identifier()))
+                .map(problem -> "has a location that can't be used: " + problem);
     }
 
     @Override

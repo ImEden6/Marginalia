@@ -9,6 +9,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.entity.EntityType;
@@ -57,6 +58,11 @@ public record LookObjective(Optional<OneOrTag<Block>> block, Optional<OneOrTag<E
     @Override
     public boolean countsWhileLocked() {
         return true;
+    }
+
+    @Override
+    public Optional<String> problem(MinecraftServer server) {
+        return block.flatMap(OneOrTag::problem).or(() -> entity.flatMap(OneOrTag::problem));
     }
 
     @Override

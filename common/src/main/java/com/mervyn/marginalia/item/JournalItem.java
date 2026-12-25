@@ -3,7 +3,11 @@ package com.mervyn.marginalia.item;
 import com.mervyn.marginalia.client.BookScreen;
 import com.mervyn.marginalia.core.Annotations;
 import com.mervyn.marginalia.core.Library;
+import com.mervyn.marginalia.platform.Services;
+import com.mervyn.marginalia.quest.QuestEvents;
+import com.mervyn.marginalia.quest.Touch;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -12,6 +16,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
 public class JournalItem extends Item {
@@ -29,6 +34,18 @@ public class JournalItem extends Item {
         }
         player.startUsingItem(hand);
         player.awardStat(Stats.ITEM_USED.get(this));
+        return InteractionResult.SUCCESS;
+    }
+
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        Touch touch = new Touch(context.getLevel(), context.getClickedPos(), context.getClickedFace());
+        if (context.getPlayer() == null || !context.getPlayer().isSecondaryUseActive() || !Services.TRANSFER.canDrain(touch)) {
+            return InteractionResult.PASS;
+        }
+        if (context.getPlayer() instanceof ServerPlayer player) {
+            QuestEvents.touch(player, touch);
+        }
         return InteractionResult.SUCCESS;
     }
 

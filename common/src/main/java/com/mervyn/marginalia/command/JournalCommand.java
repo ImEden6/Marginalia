@@ -7,7 +7,7 @@ import com.mervyn.marginalia.data.FileKind;
 import com.mervyn.marginalia.editor.BookSaver;
 import com.mervyn.marginalia.ftb.FtbImporter;
 import com.mervyn.marginalia.item.JournalItem;
-import com.mervyn.marginalia.quest.LocationObjective;
+import com.mervyn.marginalia.quest.WorldCheck;
 import com.mervyn.marginalia.quest.Pockets;
 import com.mervyn.marginalia.quest.QuestEvents;
 import com.mervyn.marginalia.team.ServerConfig;
@@ -157,7 +157,7 @@ public class JournalCommand {
 
     private static int check(CommandContext<CommandSourceStack> context) {
         List<String> problems = new ArrayList<>(BookFiles.loaded().problems());
-        problems.addAll(LocationObjective.problems(BookFiles.loaded().library(), context.getSource().getServer()));
+        problems.addAll(WorldCheck.problems(BookFiles.loaded().library(), context.getSource().getServer()));
         problems.forEach(problem -> context.getSource().sendFailure(Component.literal(problem)));
         if (problems.isEmpty()) {
             context.getSource().sendSuccess(() -> Component.translatable("marginalia.command.no_problems"), false);

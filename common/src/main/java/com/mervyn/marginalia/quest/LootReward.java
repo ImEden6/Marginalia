@@ -7,6 +7,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -34,6 +35,12 @@ public record LootReward(ResourceKey<LootTable> table, Optional<Line> label, Opt
                 .withLuck(player.getLuck())
                 .create(LootContextParamSets.ADVANCEMENT_REWARD);
         player.level().getServer().reloadableRegistries().getLootTable(table).getRandomItems(params).forEach(stack -> Pockets.give(player, stack));
+    }
+
+    @Override
+    public Optional<String> problem(MinecraftServer server) {
+        return server.reloadableRegistries().getLootTable(table) == LootTable.EMPTY
+                ? Optional.of("gives the loot table " + table.identifier() + ", which does not exist") : Optional.empty();
     }
 
     @Override

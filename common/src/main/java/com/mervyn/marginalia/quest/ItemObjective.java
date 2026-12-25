@@ -9,6 +9,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.ExtraCodecs;
@@ -49,6 +50,26 @@ public record ItemObjective(ExtraCodecs.TagOrElementLocation item, int count, bo
             return soFar;
         }
         return soFar + Pockets.take(player, this::matches, count - soFar);
+    }
+
+    @Override
+    public boolean staysDone() {
+        return !consume;
+    }
+
+    @Override
+    public Optional<String> problem(MinecraftServer server) {
+        return item.tag() ? new OneOrTag<>(BuiltInRegistries.ITEM, item).problem() : Optional.empty();
+    }
+
+    @Override
+    public Optional<Component> howToHandIn() {
+        return Optional.of(Component.translatable("marginalia.how.item"));
+    }
+
+    @Override
+    public Component nothingToHandIn() {
+        return Component.translatable("marginalia.nothing.item");
     }
 
     @Override

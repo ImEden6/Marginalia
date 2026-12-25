@@ -13,7 +13,7 @@ import com.mervyn.marginalia.network.MayEditPayload;
 import com.mervyn.marginalia.network.SavePayload;
 import com.mervyn.marginalia.network.SavedPayload;
 import com.mervyn.marginalia.platform.Services;
-import com.mervyn.marginalia.quest.LocationObjective;
+import com.mervyn.marginalia.quest.WorldCheck;
 import com.mervyn.marginalia.quest.QuestEvents;
 import com.mervyn.marginalia.team.ServerConfig;
 import net.minecraft.network.chat.Component;
@@ -87,7 +87,7 @@ public class BookSaver {
         MinecraftServer server = player.level().getServer();
         JsonObject json = Schema.upgrade(JsonParser.parseString(text).getAsJsonObject());
         List<String> problems = switch (kind) {
-            case CHAPTER -> LocationObjective.problems(new Library(Map.of(), Map.of(id, BookCodecs.chapter(json))), server);
+            case CHAPTER -> WorldCheck.problems(new Library(Map.of(), Map.of(id, BookCodecs.chapter(json))), server);
             case BOOK -> {
                 BookCodecs.book(json);
                 yield List.of();

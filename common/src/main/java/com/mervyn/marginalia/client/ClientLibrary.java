@@ -13,6 +13,7 @@ import com.mervyn.marginalia.data.FileKind;
 import com.mervyn.marginalia.item.JournalItem;
 import com.mervyn.marginalia.network.BooksPayload;
 import com.mervyn.marginalia.network.ChapterPayload;
+import com.mervyn.marginalia.network.NothingPayload;
 import com.mervyn.marginalia.network.ProgressPayload;
 import net.minecraft.world.item.ItemStack;
 
@@ -83,6 +84,10 @@ public class ClientLibrary {
         }
         PROGRESS.putAll(payload.quests());
         revision++;
+    }
+
+    public static void receive(NothingPayload payload) {
+        Moments.cameUpEmpty(Library.questId(payload.quest(), payload.objective()));
     }
 
     private static void notice(String id, QuestProgress fresh) {

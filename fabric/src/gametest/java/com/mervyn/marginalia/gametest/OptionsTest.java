@@ -7,7 +7,11 @@ import com.mervyn.marginalia.data.BookCodecs;
 import com.mervyn.marginalia.data.BookFiles;
 import com.mervyn.marginalia.editor.Entry;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mervyn.marginalia.core.Library;
 import com.mervyn.marginalia.quest.EnergyObjective;
+import com.mervyn.marginalia.quest.Pockets;
+import com.mervyn.marginalia.quest.WorldCheck;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -15,8 +19,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.IOException;
@@ -24,6 +30,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 
@@ -54,8 +61,11 @@ public class OptionsTest implements FabricClientGameTest {
 
             server.runOnServer(running -> List.of(Entry.OBJECTIVES, Entry.REWARDS, Entry.OPTIONS).forEach(list -> Entry.in(list).forEach(entry -> startsOut(list, entry))));
             check("energy is counted in E", context.computeOnClient(minecraft -> new EnergyObjective(1000, Optional.empty(), Optional.empty()).status(0).getString()).equals("Hand in\n0 / 1000 E"));
+            brokenQuests();
+            plainThingsFirst();
             lockedPages();
             earlyProgress();
+            placedAtOnce();
             handIns();
             choice();
             repeating();
@@ -82,6 +92,75 @@ public class OptionsTest implements FabricClientGameTest {
         }
         holder.addProperty("title", "New");
         BookCodecs.quest(holder);
+    }
+
+    private void brokenQuests() {
+        JsonObject chapter = JsonParser.parseString("""
+                {"schema_version": 1, "title": "Broken", "icon": "minecraft:stone", "spreads": [], "quests": {
+                  "tag": {"title": "a", "objectives": {"a": {"type": "marginalia:item", "item": "#options:nothing"}}},
+                  "advancement": {"title": "b", "objectives": {"a": {"type": "marginalia:advancement", "advancement": "options:none", "label": "b"}}},
+                  "loot": {"title": "c", "objectives": {"a": {"type": "marginalia:checkmark", "label": "c"}}, "rewards": {"a": {"type": "marginalia:loot_table", "loot_table": "options:none"}}},
+                  "endless": {"title": "d", "repeatable": true, "objectives": {"a": {"type": "marginalia:item", "item": "minecraft:stone"}}, "rewards": {"a": {"type": "marginalia:item", "item": "minecraft:apple"}}},
+                  "fine": {"title": "e", "repeatable": true, "objectives": {"a": {"type": "marginalia:item", "item": "minecraft:stone", "consume": true}}, "rewards": {"a": {"type": "marginalia:item", "item": "minecraft:apple"}}}
+                }}""").getAsJsonObject();
+        List<String> problems = server.computeOnServer(running -> WorldCheck.problems(new Library(Map.of(), Map.of("a:b", BookCodecs.chapter(chapter))), running));
+        check("four quests are reported, but got " + problems, problems.size() == 4 && problems.stream().noneMatch(problem -> problem.contains("#fine")));
+        List<String> own = server.computeOnServer(running -> WorldCheck.problems(BookFiles.loaded().library(), running));
+        check("the test book is fine, but got " + own, own.isEmpty());
+    }
+
+    private void plainThingsFirst() {
+        server.runCommand("item replace entity @a hotbar.4 with minecraft:iron_helmet[enchantments={\"minecraft:protection\":1}]");
+        server.runCommand("item replace entity @a hotbar.5 with minecraft:iron_helmet");
+        server.runCommand("item replace entity @a armor.head with minecraft:iron_helmet");
+        server.runCommand("item replace entity @a hotbar.6 with minecraft:shulker_box[container=[{slot:0,item:{id:\"minecraft:stone\"}}]]");
+        server.runCommand("item replace entity @a hotbar.7 with minecraft:shulker_box");
+        check("the plain helmet goes first", onPlayer(player -> Pockets.take(player, stack -> stack.is(Items.IRON_HELMET), 1) == 1
+                && player.getInventory().getItem(4).is(Items.IRON_HELMET) && player.getInventory().getItem(5).isEmpty()));
+        check("the worn helmet stays on", onPlayer(player -> Pockets.take(player, stack -> stack.is(Items.IRON_HELMET), 5) == 1
+                && player.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET)));
+        check("the full box stays", onPlayer(player -> Pockets.take(player, stack -> stack.is(Items.SHULKER_BOX), 5) == 1
+                && player.getInventory().getItem(6).is(Items.SHULKER_BOX)));
+        server.runCommand("clear @a iron_helmet");
+        server.runCommand("clear @a shulker_box");
+    }
+
+    private void placedAtOnce() {
+        server.runCommand("give @a minecraft:crafting_table");
+        context.waitFor(minecraft -> progress("build").count("table") == 1, 100);
+        server.runCommand("clear @a crafting_table");
+        context.waitTicks(50);
+        check("the box stays ticked", read("build").count("table") == 1 && !read("build").complete());
+    }
+
+    private void fromACauldron() {
+        context.getInput().pressKey(options -> options.keyUse);
+        context.waitForScreen(BookScreen.class);
+        context.getInput().pressKey(InputConstants.KEY_HOME);
+        turn();
+        turn();
+        hover(context, 60, 76);
+        shot("how");
+        click(60, 76);
+        context.waitTicks(10);
+        shot("nothing");
+        context.setScreen(() -> null);
+        server.runCommand("execute as @a at @s run setblock ~ ~ ~2 minecraft:lava_cauldron");
+        server.runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 20");
+        context.waitTicks(10);
+        context.getInput().holdKey(options -> options.keyShift);
+        context.waitTicks(5);
+        context.getInput().pressKey(options -> options.keyUse);
+        context.waitFor(minecraft -> progress("pay").count("lava") == 1000, 100);
+        shot("touched");
+        check("the book stayed shut", context.computeOnClient(minecraft -> minecraft.screen == null));
+        check("the cauldron is empty", onPlayer(player -> player.level().getBlockState(player.blockPosition().south(2)).is(Blocks.CAULDRON)));
+        context.getInput().pressKey(options -> options.keyUse);
+        context.waitTicks(10);
+        shot("touched_empty");
+        check("an empty one gives nothing", read("pay").count("lava") == 1000);
+        context.getInput().releaseKey(options -> options.keyShift);
+        server.runCommand("execute as @a at @s run setblock ~ ~ ~2 minecraft:air");
     }
 
     private void lockedPages() {
@@ -118,8 +197,8 @@ public class OptionsTest implements FabricClientGameTest {
     }
 
     private void handIns() {
+        fromACauldron();
         server.runCommand("experience add @a 8 levels");
-        server.runCommand("give @a minecraft:lava_bucket");
         server.runCommand("give @a minecraft:lava_bucket");
         context.waitTicks(10);
         context.getInput().pressKey(options -> options.keyUse);
@@ -134,7 +213,7 @@ public class OptionsTest implements FabricClientGameTest {
         check("five levels are gone", onPlayer(player -> player.experienceLevel == 3));
         click(60, 76);
         context.waitFor(minecraft -> progress("pay").complete(), 100);
-        check("two empty buckets are left", carries(Items.BUCKET, 2) && carries(Items.LAVA_BUCKET, 0));
+        check("one whole bucket went for the last bit", carries(Items.BUCKET, 1) && carries(Items.LAVA_BUCKET, 0));
         context.waitTicks(30);
         shot("claimable");
     }

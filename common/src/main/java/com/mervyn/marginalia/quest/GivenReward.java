@@ -3,6 +3,7 @@ package com.mervyn.marginalia.quest;
 import com.mervyn.marginalia.core.Line;
 import com.mervyn.marginalia.core.Reward;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
@@ -14,6 +15,10 @@ public interface GivenReward extends Reward {
 
     default boolean accepts(String pick) {
         return true;
+    }
+
+    default Optional<String> problem(MinecraftServer server) {
+        return Optional.empty();
     }
 
     ItemStack picture();

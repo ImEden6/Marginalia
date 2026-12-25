@@ -23,6 +23,8 @@ public class Moments {
     private static final Set<String> UNSEEN = new HashSet<>();
     private static final Map<String, Float> COLOURED = new HashMap<>();
 
+    private static String empty = "";
+
     private record Seal(long pressed, long broken) {
     }
 
@@ -53,6 +55,14 @@ public class Moments {
             UNSEEN.add(id);
         }
         COLOURED.merge(id, Math.min(old.fraction(quest), fresh.fraction(quest)), Math::min);
+    }
+
+    static void cameUpEmpty(String key) {
+        empty = key;
+    }
+
+    static boolean isEmpty(String key) {
+        return key.equals(empty);
     }
 
     public void frame(long now, boolean reading) {

@@ -2,6 +2,7 @@ package com.mervyn.marginalia.quest;
 
 import com.mervyn.marginalia.core.Line;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
@@ -18,6 +19,11 @@ public record ChoiceReward(Map<String, GivenReward> options, Optional<Line> labe
     @Override
     public boolean accepts(String pick) {
         return options.containsKey(pick);
+    }
+
+    @Override
+    public Optional<String> problem(MinecraftServer server) {
+        return options.values().stream().flatMap(option -> option.problem(server).stream()).findFirst();
     }
 
     @Override

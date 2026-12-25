@@ -3,6 +3,7 @@ package com.mervyn.marginalia.quest;
 import com.mervyn.marginalia.core.Line;
 import com.mervyn.marginalia.core.Objective;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
@@ -26,6 +27,22 @@ public interface TrackedObjective extends Objective {
         return soFar;
     }
 
+    default boolean drainsBlocks() {
+        return false;
+    }
+
+    default int drain(Touch block, int soFar) {
+        return soFar;
+    }
+
+    default boolean staysDone() {
+        return false;
+    }
+
+    default Optional<String> problem(MinecraftServer server) {
+        return Optional.empty();
+    }
+
     Optional<Line> label();
 
     default Component name() {
@@ -40,8 +57,20 @@ public interface TrackedObjective extends Objective {
         return false;
     }
 
+    default Component amount(int count) {
+        return Component.translatable("marginalia.count", count, count());
+    }
+
     default Component status(int count) {
-        return count() == 1 ? Component.empty() : Component.translatable("marginalia.count", count, count());
+        return count() == 1 ? Component.empty() : amount(count);
+    }
+
+    default Optional<Component> howToHandIn() {
+        return Optional.empty();
+    }
+
+    default Component nothingToHandIn() {
+        return Component.translatable("marginalia.nothing");
     }
 
     default Component handIn(Component amount, int count) {
